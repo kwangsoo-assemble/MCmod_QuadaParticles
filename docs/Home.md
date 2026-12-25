@@ -38,7 +38,7 @@ Take the file out of the pack and reload to get the vanilla particle back.
 | `priority` | `0` to `3`. When there are too many particles, low ones are left out first. `1` when left out |
 
 Almost every number can also be a formula in quotes.
-Only `vars`, `curves`, `every`, `priority` and `light` need a plain number.
+Only `vars`, `curves`, `every`, `priority`, `light`, `planes`, `soft` and the three `tail` fields need a plain number.
 Fields run in the order they are written, and each one sees the result of the ones above it.
 
 ```json
@@ -77,6 +77,7 @@ You can read all of these in a formula.
 | `size` | Half of the width, in blocks | `0.1` | `birth`, `tick` |
 | `r` `g` `b` `alpha` | Color, from 0 to 1 | `1` | `birth`, `tick` |
 | `roll` | Turn of the picture, in radians | `0` | `birth`, `tick` |
+| `yaw` `pitch` | Turn to the side, and tilt, in radians. Added to where `facing` points it. The order is `yaw`, `pitch`, `roll` | `0` | `birth`, `tick` |
 | `gravity` | 1 falls like a vanilla particle, below 0 rises | `0` | `birth`, `tick` |
 | `friction` | Part of the speed kept each tick | `0.98` | `birth`, `tick` |
 | `lifetime` | Life in ticks | `40` | `birth` |
@@ -209,6 +210,7 @@ It starts from what is written outside of `phases` and overrides that field by f
 ```
 
 A value set in one phase stays when the next one does not set it. Here `gravity` is still 0.3 in `cling`.
+Fields of `look` do not stay. They go back to what is written outside of `phases`.
 
 ## Limits
 
@@ -221,19 +223,73 @@ Only you see it.
 
 ## Look
 
+```json
+"look": { "facing": "velocity", "stretch": 1.5, "layer": "add", "light": 15 }
+```
+
 | Field | Values | When left out |
 |---|---|---|
+| `shape` | `quad`, `box`, `ribbon` or `item`. See below | `quad` |
+| `facing` | Where the picture faces. See below | `camera` |
+| `width` `height` | How many times `size` it is wide and tall. Below 0 mirrors the picture | `1` |
+| `stretch` | Makes it longer by this many times the distance it moved in a tick | `0` |
+| `pivot` | `[x, y]`, the point of the picture that sits on the position. `[0, 0]` is the middle, `[0, -1]` the bottom edge | `[0, 0]` |
+| `double_sided` | `true` shows it from behind too | `false` |
 | `layer` | `opaque`, `translucent`, or `add` | Chosen from the picture, as in vanilla |
 | `see_through` | `true` draws the particle through walls | `false` |
+| `soft` | Distance in blocks. It fades out where it comes this close to a block, instead of ending in a hard line | `0` |
 | `light` | `world`, or a whole number from `0` to `15` | `world`: the light where the particle is |
 | `frame` | `by_age`, `random`, or a formula | `by_age`: plays all `textures` once over its life |
+
+`width`, `height`, `stretch`, `pivot` and `frame` can be formulas, worked out every tick.
+
+### facing
+
+| Value | The picture |
+|---|---|
+| `camera` | Lies flat on the screen, as in vanilla |
+| `camera_y` | Stands upright and only turns sideways to the camera. Good for flames and pillars |
+| `camera_point` | Points at your eyes, so it does not turn when you only look around |
+| `fixed` | Faces south and stays there. Turn it with `yaw`, `pitch` and `roll`. `yaw` goes from south to west, and `"pitch": "rad(-90)"` lays it flat, facing up |
+| `velocity` | Has its top toward where it flies |
+| `surface` | Lies on the side it touched last |
+
+A `fixed` or `surface` picture is seen from the front only. Add `"double_sided": true` when people can walk around it.
+
+### shape
+
+- `quad` is one picture. `"planes": 2` crosses two of them, like grass. It goes up to 4.
+- `box` is a small block, `width` wide and deep and `height` tall. Every side shows the whole picture.
+  Its sides are darker than its top like on a real block, unless `light` is a number.
+- `ribbon` is a band along the way it came. The top of the picture is at the head.
+- `item` is an item model, with `size` as half of its width.
+
+| For `ribbon` | Meaning | When left out |
+|---|---|---|
+| `tail` | How many ticks back it reaches, from `2` to `32` | `12` |
+| `tail_width` | Width of the end, as a part of the head | `0` |
+| `tail_alpha` | Alpha of the end, as a part of the head | `0` |
+
+A ribbon turns its flat side to the camera. With `fixed` or `surface` it faces the way a picture would, so `surface` makes a trail on the ground.
+
+| For `item` | Meaning |
+|---|---|
+| `item` | Name of an item model, `assets/<namespace>/items/<name>.json`. It does not have to be a real item |
+
+- An item is drawn by the game like a dropped item. `r` `g` `b` `alpha` do nothing, and `layer`, `see_through` and `soft` are errors.
+- A model that changes with time stands still.
+- Items cost much more than pictures. Use tens of them, not hundreds.
+
+### layer, see_through and soft
 
 - `add` adds the picture to what is behind it, so it only makes things brighter. Black adds nothing.
 - With `add`, use `light: 15` for something that glows by itself. With `world` it gets dim in dark places.
 - `see_through` particles are always blended, even with `"layer": "opaque"`.
-- Both work with and without an Iris shader pack. A shader pack applies its own colors and bloom.
-- With a shader pack on, `see_through` particles also cover your own arm in first person.
+- All of this works with and without an Iris shader pack. A shader pack applies its own colors and bloom.
+- With a shader pack on, `see_through` particles are drawn as if they were right in front of you. Fog does not hide them.
 - With Improved Transparency on, blended things in front of a `see_through` particle still show over it. Solid blocks do not.
+- `soft` does not go together with `see_through` or `"layer": "opaque"`. It is blended when `layer` is left out.
+- With a shader pack on, `soft` needs a pack that supports soft particles for ShaderFX, such as BSL quadaFork. Other packs show a hard line.
 - `frame` as a formula counts from 0 and starts over after the last picture.
 
 ## Figura
