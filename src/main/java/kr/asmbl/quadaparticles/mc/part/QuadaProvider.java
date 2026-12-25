@@ -5,12 +5,9 @@
  */
 package kr.asmbl.quadaparticles.mc.part;
 
-import java.util.List;
-import kr.asmbl.quadaparticles.core.spec.Look;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.util.RandomSource;
 import org.jspecify.annotations.Nullable;
@@ -21,24 +18,20 @@ import org.jspecify.annotations.Nullable;
  */
 public final class QuadaProvider implements ParticleProvider<ParticleOptions> {
 	/** null 이면 팩에서 빠진 이름이다 — 등록부에서는 뺄 수 없어 아무것도 안 만든다 */
-	private volatile @Nullable Bound bound;
+	private volatile @Nullable QuadaKind kind;
 
-	public void bind(List<TextureAtlasSprite> sprites, Look look) {
-		this.bound = new Bound(List.copyOf(sprites), look);
+	public void bind(QuadaKind kind) {
+		this.kind = kind;
 	}
 
 	public void turnOff() {
-		this.bound = null;
+		this.kind = null;
 	}
 
 	@Override
 	public @Nullable Particle createParticle(ParticleOptions options, ClientLevel level, double x, double y, double z,
 			double xd, double yd, double zd, RandomSource random) {
-		Bound now = this.bound;
-		return now == null ? null : new QuadaParticle(level, x, y, z, xd, yd, zd, now.sprites().getFirst(), now.look());
-	}
-
-	/** 그림과 모습을 한 번에 갈아 끼운다 — 다른 스레드가 반쪽만 읽지 않게 */
-	private record Bound(List<TextureAtlasSprite> sprites, Look look) {
+		QuadaKind now = this.kind;
+		return now == null ? null : new QuadaParticle(level, now, x, y, z, xd, yd, zd);
 	}
 }

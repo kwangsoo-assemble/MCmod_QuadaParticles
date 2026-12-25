@@ -12,11 +12,18 @@
 	"entrypoints": {
 		"client": [
 			"kr.asmbl.quadaparticles.QuadaParticles"
+		],
+		"figura_api": [
+			"kr.asmbl.quadaparticles.addon.figura.QuadaFiguraAPI"
 		]
 	},
 	"mixins": [
 		{
 			"config": "quadaparticles.mixins.json",
+			"environment": "client"
+		},
+		{
+			"config": "quadaparticles.figura.mixins.json",
 			"environment": "client"
 		}
 	],

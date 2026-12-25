@@ -6,6 +6,7 @@
 package kr.asmbl.quadaparticles.mc.part;
 
 import net.minecraft.client.Camera;
+import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.particle.ParticleGroup;
 import net.minecraft.client.particle.ParticleRenderType;
@@ -24,6 +25,15 @@ public final class QuadaGroup extends ParticleGroup<QuadaParticle> {
 
 	public QuadaGroup(ParticleEngine engine) {
 		super(engine);
+	}
+
+	@Override
+	public boolean add(Particle particle) {
+		boolean added = super.add(particle);
+		if (added) {
+			((QuadaParticle) particle).birth();
+		}
+		return added;
 	}
 
 	@Override

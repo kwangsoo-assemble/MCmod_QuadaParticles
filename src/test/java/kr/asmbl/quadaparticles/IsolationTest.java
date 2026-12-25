@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/** 폴더 사이의 선 — 넘으면 게임 없이 못 돌거나(core) Iris 없이 못 켜진다(addon/iris). */
+/** 폴더 사이의 선 — 넘으면 게임 없이 못 돌거나(core) 그 모드 없이 못 켜진다(addon). */
 class IsolationTest {
 	private static final Path ROOT = Path.of("src/main/java/kr/asmbl/quadaparticles");
 
@@ -28,8 +28,16 @@ class IsolationTest {
 
 	@Test
 	void onlyTheIrisFolderNamesIris() throws IOException {
-		Path iris = ROOT.resolve("addon/iris");
-		assertEquals(List.of(), sources(ROOT).filter(f -> !f.startsWith(iris) && mentions(f, "net.irisshaders")).toList());
+		assertEquals(List.of(), outside("addon/iris", "net.irisshaders"));
+	}
+
+	@Test
+	void onlyTheFiguraFolderNamesFigura() throws IOException {
+		assertEquals(List.of(), outside("addon/figura", "org.figuramc"));
+	}
+
+	private static List<Path> outside(String folder, String word) throws IOException {
+		return sources(ROOT).filter(f -> !f.startsWith(ROOT.resolve(folder)) && mentions(f, word)).toList();
 	}
 
 	private static Stream<Path> sources(Path folder) throws IOException {

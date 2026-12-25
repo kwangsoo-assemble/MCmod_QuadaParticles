@@ -1,0 +1,12 @@
+{
+	"required": false,
+	"minVersion": "0.8",
+	"package": "kr.asmbl.quadaparticles.addon.figura.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"LuaParticleAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

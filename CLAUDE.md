@@ -5,7 +5,8 @@ Minecraft 26.4.1 클라 전용 Fabric 모드 QuadaParticles(mod id `quadaparticl
 - 설계 정본: 하네스 `projects/custom_particle_mod/design/파티클_등록과_규격/plan.md`(짜임 3절 · JSON 규격 4절 · 만드는 순서 6절)
 - ⚠ **독립 제작 울타리** — 무엇이든 열기 전에 하네스 `projects/custom_particle_mod/design/파티클_등록과_규격/rawplan.md` 1절을 읽는다
 - 빌드: `JAVA_HOME="C:/Program Files/Java/jdk-25.0.4.1+1" ./gradlew build` → `build/libs/quadaparticles-<판>+26.4.1.jar` · 단위 시험(JUnit)이 같이 돈다
-- 컴파일 전용 jar: `.libs/` 에 26.4.1 클라 프로필의 Iris 를 복사한다(이름은 `gradle.properties` `iris_jar` · git 에 안 올린다)
+- 컴파일 전용 jar: `.libs/` 에 26.4.1 클라 프로필의 Iris · Figura 를 복사한다(이름은 `gradle.properties` `iris_jar` · `figura_jar` · git 에 안 올린다)
+- 게임 없이 보기: 하네스 `particle_visual.py` 가 `build/libs` 의 최신 jar 로 `core/tool/SimDump` 를 부른다 — `core/` 를 고쳤으면 빌드부터
 - 판: `gradle.properties` `mod_version` — jar 코드가 바뀌면 올린다
 - 올리기: 하네스 `repos.py publish quadaparticles` 로만 · 배포: 하네스 `deploy_2641.py`
 - README: 영어 겉장 · 자세한 것은 `docs/`(원본 하네스 `projects/mc_repositories/wiki/MCmod_QuadaParticles/` → `repos.py wiki quadaparticles`)
@@ -18,7 +19,11 @@ Minecraft 26.4.1 클라 전용 Fabric 모드 QuadaParticles(mod id `quadaparticl
 - **`createParticle` 은 어느 스레드에서 불려도 되게 짠다** — 블록 animateTick 이 다른 스레드에서 돌 수 있다
 - **새 파이프라인은 모두 `QuadaLayers.worldPipelines()` 에 든다** — `addon/iris` 가 켜질 때 한 번 맡긴다. 안 맡긴 것은 셰이더팩 화면에서 그리기를 통째로 건너뛴다
 - **층마다 투명 단계 셋도 같이 낸다** — 빠지면 «향상된 투명도» 를 켠 화면에서 예외가 난다
-- **Iris 클래스는 `addon/iris` 밖에서 쓰지 않는다** — Iris 없이도 켜져야 한다(`IsolationTest` 가 막는다)
+- **Iris 클래스는 `addon/iris`, Figura 클래스는 `addon/figura` 밖에서 쓰지 않는다** — 둘 다 없이도 켜져야 한다(`IsolationTest` 가 막는다)
+- **셈은 `SimParticle` 한 벌이다** — 차례(중력 → 이동 → 마찰)와 수명은 바닐라와 같게 둔다. 다르면 같은 숫자가 다르게 난다
+- **바닐라 칸(자리 · 속도 · 중력 · 색)은 부른 쪽 것이다** — Figura 가 바로 읽고 쓴다. 틱마다 가져와 셈하고 도로 넣는다
+- **난수는 씨앗값에서만 뽑는다** — `Math.random` 을 섞으면 화면마다 모습이 갈린다
+- **새 칸은 `SpecReader` 의 «아는 칸» 과 `docs/` 에 같이 넣는다** — 모르는 칸은 오류로 알린다
 - **등록부를 연 뒤에는 `finally` 로 닫는다** · `freeze()` 를 다시 부르지 않는다(태그가 묶여 있어 예외)
 - **리소스 읽기를 멈추지 않는다** — 틀린 파일은 로그에 적고 그 이름만 앞 판을 이어 쓴다
 - **화면 글에 굵게를 쓰지 않는다**

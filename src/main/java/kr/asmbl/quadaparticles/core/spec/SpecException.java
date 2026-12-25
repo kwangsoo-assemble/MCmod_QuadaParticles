@@ -5,9 +5,23 @@
  */
 package kr.asmbl.quadaparticles.core.spec;
 
-/** 파티클 파일이 틀렸다 — 글에 틀린 칸을 적는다. */
-public final class SpecException extends Exception {
-	public SpecException(String message) {
-		super(message);
+import java.util.List;
+
+/** 파티클 파일이 틀렸다. */
+final class SpecException extends Exception {
+	private final List<String> problems;
+
+	/** @param problems 틀린 곳 전부 — 줄마다 «칸: 까닭» */
+	SpecException(List<String> problems) {
+		super(String.join("\n", problems));
+		this.problems = List.copyOf(problems);
+	}
+
+	SpecException(String problem) {
+		this(List.of(problem));
+	}
+
+	List<String> problems() {
+		return this.problems;
 	}
 }

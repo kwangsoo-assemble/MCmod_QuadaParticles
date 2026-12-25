@@ -7,6 +7,7 @@ package kr.asmbl.quadaparticles.mc.reg;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -15,8 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import kr.asmbl.quadaparticles.QuadaParticles;
 import kr.asmbl.quadaparticles.core.spec.ParticleSpec;
-import kr.asmbl.quadaparticles.core.spec.SpecException;
-import kr.asmbl.quadaparticles.core.spec.SpecReader;
+import kr.asmbl.quadaparticles.core.spec.SpecBook;
 import net.minecraft.client.renderer.texture.SpriteLoader.Preparations;
 import net.minecraft.client.resources.model.sprite.AtlasManager;
 import net.minecraft.data.AtlasIds;
@@ -57,17 +57,28 @@ public final class PackParticleListener implements PreparableReloadListener {
 	}
 
 	private static Loaded read(ResourceManager manager) {
-		Map<Identifier, ParticleSpec> specs = new TreeMap<>();
+		Map<String, String> texts = new HashMap<>();
+		Map<String, String> places = new HashMap<>();
 		Set<Identifier> broken = new HashSet<>();
 		for (Map.Entry<Identifier, Resource> file : FILES.listMatchingResources(manager).entrySet()) {
 			Identifier id = FILES.fileToId(file.getKey());
+			String place = file.getKey() + " (" + file.getValue().sourcePackId() + ")";
+			places.put(id.toString(), place);
 			try (Reader reader = file.getValue().openAsReader()) {
-				SpecReader.read(id.toString(), reader).ifPresent(spec -> specs.put(id, spec));
-			} catch (IOException | SpecException e) {
+				texts.put(id.toString(), reader.readAllAsString());
+			} catch (IOException e) {
 				broken.add(id);
-				QuadaParticles.LOGGER.error("{} ({}): {}", file.getKey(), file.getValue().sourcePackId(), e.getMessage());
+				QuadaParticles.LOGGER.error("{}: 파일을 읽지 못했다", place, e);
 			}
 		}
+
+		SpecBook book = SpecBook.read(texts);
+		book.problems().forEach((name, problems) -> {
+			broken.add(Identifier.parse(name));
+			QuadaParticles.LOGGER.error("{} 이 틀렸다 - 앞서 읽은 것이 있으면 그것을 이어 쓴다\n  {}", places.get(name), String.join("\n  ", problems));
+		});
+		Map<Identifier, ParticleSpec> specs = new TreeMap<>();
+		book.specs().forEach((name, spec) -> specs.put(Identifier.parse(name), spec));
 		return new Loaded(specs, broken);
 	}
 }

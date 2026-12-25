@@ -17,6 +17,7 @@ import kr.asmbl.quadaparticles.mc.mixin.HolderReferenceAccessor;
 import kr.asmbl.quadaparticles.mc.mixin.MappedRegistryAccessor;
 import kr.asmbl.quadaparticles.mc.mixin.ParticleEngineAccessor;
 import kr.asmbl.quadaparticles.mc.mixin.ParticleResourcesAccessor;
+import kr.asmbl.quadaparticles.mc.part.QuadaKind;
 import kr.asmbl.quadaparticles.mc.part.QuadaProvider;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.client.Minecraft;
@@ -65,7 +66,7 @@ final class PackParticles {
 				this.originals.put(id, table.get(type));
 			}
 			QuadaProvider provider = this.providers.computeIfAbsent(id, key -> new QuadaProvider());
-			provider.bind(sprites(entry.getValue(), sprites, missing), entry.getValue().look());
+			provider.bind(QuadaKind.of(entry.getValue(), sprites(entry.getValue(), sprites, missing)));
 			table.put(type, provider);
 		}
 
