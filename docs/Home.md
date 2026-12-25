@@ -35,6 +35,7 @@ Take the file out of the pack and reload to get the vanilla particle back.
 | `look` | How the particle is drawn |
 | `rules` | When something happens, do something |
 | `phases` `start` | Named stages of its life, and the one to begin in |
+| `tag` | A name to clear it by. What it makes gets the same tag |
 | `priority` | `0` to `3`. When there are too many particles, low ones are left out first. `1` when left out |
 
 Almost every number can also be a formula in quotes.
@@ -166,6 +167,7 @@ Each tick runs in the same order as a vanilla particle: `tick` formulas, pushes,
 | `{ "phase": "drop" }` | Goes to another phase from the next tick. Only the first one in a tick counts |
 | `{ "emit": { ... } }` | Makes other particles |
 | `{ "sound": { "id": ..., "volume": ..., "pitch": ... } }` | Plays a sound for this player. Volume and pitch are 1 when left out |
+| `{ "notify": "landed" }` | Tells the avatar that spawned it. See `onEvent` below |
 
 ### emit
 
@@ -312,18 +314,65 @@ The global `quadaParticles` does the rest. It is `nil` for people without the mo
 | `quadaParticles:setSeed(particle, seed)` | The same seed looks the same on every screen. Call it right after `newParticle` |
 | `quadaParticles:setVar(particle, name, value)` | Changes one of the `vars` |
 | `quadaParticles:getVar(particle, name)` | Reads one of the `vars` |
+| `quadaParticles:follow(particle, part)` | Puts the particle at the pivot of a model part and moves it along |
+| `quadaParticles:unfollow(particle)` | Lets go. The particle goes on from where it is |
+| `quadaParticles:onEvent(particle, function)` | Calls the function when something happens to this particle. `nil` stops it |
+| `quadaParticles:setTag(particle, tag)` | Adds a tag to clear it by |
+| `quadaParticles:clear(tag)` | Removes the particles this avatar spawned, and what they made. Without a tag, all of them |
+| `quadaParticles:release(particle)` | Makes it no longer belong to this avatar, so `clear` leaves it alone |
+| `quadaParticles:isCustom(name)` | `true` when a pack has this particle and its file has a `quada` block |
 
-## Wind and pull points
+### follow
 
-These come from the global shared state `quadaParticles` of FiguraFSB, so the server sets them once and everyone has the same wind.
-Without Figura the air is still.
+```lua
+local dust = particles:newParticle("mypack:hand_dust", player:getPos())
+quadaParticles:follow(dust, models.model.RightArm.Hand)
+```
+
+- The file still moves the particle. A formula for `x` `y` `z` works around the place where it was spawned, and the part carries the result along.
+- To leave a trail of dust, follow with an invisible particle (`"textures": []`) that emits the dust. The dust stays where it was made.
+- While the part is hidden or not drawn, the particle waits at the last place.
+- When the part jumps more than 8 blocks in a tick, the particle jumps too and draws no line or ribbon in between.
+
+### onEvent
+
+```lua
+quadaParticles:onEvent(ball, function(event, particle, name)
+  if event == "notify" and name == "landed" then sounds:playSound("block.note_block.bell", particle:getPos()) end
+end)
+```
+
+| `event` | When | `name` |
+|---|---|---|
+| `touch` | It touches something new | |
+| `phase` | It goes to another phase | The phase |
+| `notify` | A rule runs `notify` | The text in the rule |
+| `remove` | It is gone | |
+
+It tells about this one particle only, not about those it makes.
+
+## Shared by the server
+
+Wind, pull points, emitters that stay on and clearing come from the global shared state `quadaParticles` of FiguraFSB.
+The server sets them once and everyone sees the same, also people who join later.
+Without Figura there is none of this.
 
 ```
-{ wind: { x, y, z }, forces: { name: { x, y, z, power, radius } } }
+{
+  wind: { x, y, z },
+  forces: { name: { x, y, z, power, radius } },
+  emitters: { name: { id, world, x, y, z, seed, vars: { name: number }, color: [r, g, b] } },
+  clear: { n, tag }
+}
 ```
 
 - `wind` is the speed of the air in blocks per tick. A particle ends up near this speed, sooner with more air drag. With `friction` 1 it is not carried at all.
 - A pull point adds `power` to the speed each tick, less toward the edge and nothing beyond `radius`. A `power` below 0 pushes away.
+- An emitter is one particle that is kept alive. When its life ends, the next one starts. Taking it out of the list ends it, and what it made lives on.
+- `id` must be a particle with a `quada` block. `world` is the dimension, such as `minecraft:overworld`. `seed`, `vars` and `color` can be left out.
+- An emitter only runs for people within 128 blocks. Its name is also its tag.
+- Raising `clear.n` by one removes everything with that `tag`, or everything when there is no `tag`. Emitters that are still in the list start again.
+- In a Flashback replay all of this comes back, also after jumping to another time. A particle that was spawned once shows only when the replay plays through that moment.
 
 ## Errors
 
