@@ -1,0 +1,38 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ */
+package kr.asmbl.quadaparticles.mc.part;
+
+import net.minecraft.client.Camera;
+import net.minecraft.client.particle.ParticleEngine;
+import net.minecraft.client.particle.ParticleGroup;
+import net.minecraft.client.particle.ParticleRenderType;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.state.level.ParticleGroupRenderState;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+
+/**
+ * 우리 파티클만 담는 묶음.
+ * QuadParticleGroup 을 물려받지 않는다 — AsyncParticles 가 그 갈래를 다른 스레드에서 돌린다.
+ */
+public final class QuadaGroup extends ParticleGroup<QuadaParticle> {
+	public static final ParticleRenderType TYPE = new ParticleRenderType("quadaparticles:quads", "QP");
+
+	private final QuadParticleRenderState state = new QuadParticleRenderState();
+
+	public QuadaGroup(ParticleEngine engine) {
+		super(engine);
+	}
+
+	@Override
+	public ParticleGroupRenderState extractRenderState(Frustum frustum, Camera camera, float partialTick) {
+		for (QuadaParticle particle : this.particles) {
+			if (particle.isIn(frustum)) {
+				particle.extract(this.state, camera, partialTick);
+			}
+		}
+		return this.state;
+	}
+}

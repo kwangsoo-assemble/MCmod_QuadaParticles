@@ -1,0 +1,56 @@
+plugins {
+	// 26.x 는 난독화가 없다 — 매핑 없는 Loom
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = "${project.mod_version}+${project.minecraft_version}"
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// 쓰는 모듈만 — 파티클 묶음 등록 · 리소스 리스너 차례
+	implementation fabricApi.module("fabric-particles-v1", project.fabric_api_version)
+	implementation fabricApi.module("fabric-resource-loader-v1", project.fabric_api_version)
+
+	testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+test {
+	useJUnitPlatform()
+}
+
+processResources {
+	def props = ["version": project.version]
+	inputs.properties props
+	filesMatching("fabric.mod.json") {
+		expand props
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = "UTF-8"
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	def name = project.base.archivesName.get()
+	from("LICENSE") {
+		rename { "${it}_${name}" }
+	}
+}

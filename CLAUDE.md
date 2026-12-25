@@ -1,0 +1,20 @@
+# quada_particles — 작업 안내
+
+Minecraft 26.4.1 클라 전용 Fabric 모드 QuadaParticles(mod id `quadaparticles`) — 리소스팩의 JSON 을 진짜 파티클로 등록한다.
+
+- 설계 정본: 하네스 `projects/custom_particle_mod/design/파티클_등록과_규격/plan.md`(짜임 3절 · JSON 규격 4절 · 만드는 순서 6절)
+- ⚠ **독립 제작 울타리** — 무엇이든 열기 전에 하네스 `projects/custom_particle_mod/design/파티클_등록과_규격/rawplan.md` 1절을 읽는다
+- 빌드: `JAVA_HOME="C:/Program Files/Java/jdk-25.0.4.1+1" ./gradlew build` → `build/libs/quadaparticles-<판>+26.4.1.jar` · 단위 시험(JUnit)이 같이 돈다
+- 판: `gradle.properties` `mod_version` — jar 코드가 바뀌면 올린다
+- 올리기: 하네스 `repos.py publish quadaparticles` 로만 · 배포: 하네스 `deploy_2641.py`
+- README: 영어 겉장 · 자세한 것은 `docs/`(원본 하네스 `projects/mc_repositories/wiki/MCmod_QuadaParticles/` → `repos.py wiki quadaparticles`)
+
+## 규칙
+
+- **`core/` 는 마인크래프트 클래스를 쓰지 않는다** — 시뮬 도구가 게임 없이 이 폴더만 돌린다(`CoreIsolationTest` 가 막는다)
+- **바닐라를 건드리는 것은 `mc/mixin/` 의 접근자뿐이다** — 더할 때마다 까닭을 그 파일에 적는다
+- **묶음은 `ParticleGroup` 을 바로 물려받는다** — `QuadParticleGroup` 을 물려받으면 AsyncParticles 가 다른 스레드에서 돌린다
+- **`createParticle` 은 어느 스레드에서 불려도 되게 짠다** — 블록 animateTick 이 다른 스레드에서 돌 수 있다
+- **등록부를 연 뒤에는 `finally` 로 닫는다** · `freeze()` 를 다시 부르지 않는다(태그가 묶여 있어 예외)
+- **리소스 읽기를 멈추지 않는다** — 틀린 파일은 로그에 적고 그 이름만 앞 판을 이어 쓴다
+- **화면 글에 굵게를 쓰지 않는다**

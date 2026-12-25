@@ -1,0 +1,30 @@
+{
+	"schemaVersion": 1,
+	"id": "quadaparticles",
+	"version": "${version}",
+	"name": "QuadaParticles",
+	"description": "Adds custom particles from resource packs as real registered particle types.",
+	"authors": [
+		"kwangsoo"
+	],
+	"license": "MPL-2.0",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"kr.asmbl.quadaparticles.QuadaParticles"
+		]
+	},
+	"mixins": [
+		{
+			"config": "quadaparticles.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-particles-v1": "*",
+		"fabric-resource-loader-v1": "*"
+	}
+}

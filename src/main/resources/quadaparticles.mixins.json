@@ -1,0 +1,15 @@
+{
+	"required": false,
+	"minVersion": "0.8",
+	"package": "kr.asmbl.quadaparticles.mc.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"HolderReferenceAccessor",
+		"MappedRegistryAccessor",
+		"ParticleEngineAccessor",
+		"ParticleResourcesAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

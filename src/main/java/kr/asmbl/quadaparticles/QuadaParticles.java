@@ -1,0 +1,34 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ */
+package kr.asmbl.quadaparticles;
+
+import kr.asmbl.quadaparticles.mc.part.QuadaGroup;
+import kr.asmbl.quadaparticles.mc.reg.PackParticleListener;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.particle.v1.ParticleGroupRegistry;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.fabric.api.resource.v1.reloader.ResourceReloaderKeys;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** 리소스팩의 particles/*.json 가운데 quada 칸이 있는 것을 진짜 파티클로 등록한다. */
+public final class QuadaParticles implements ClientModInitializer {
+	public static final String MOD_ID = "quadaparticles";
+	public static final Logger LOGGER = LoggerFactory.getLogger("QuadaParticles");
+
+	@Override
+	public void onInitializeClient() {
+		ParticleGroupRegistry.register(QuadaGroup.TYPE, QuadaGroup::new);
+
+		Identifier id = Identifier.fromNamespaceAndPath(MOD_ID, "particles");
+		ResourceLoader loader = ResourceLoader.get(PackType.CLIENT_RESOURCES);
+		loader.registerReloadListener(id, new PackParticleListener());
+		// 바닐라가 떠 있는 파티클을 지운 뒤에 그림을 갈아 끼운다
+		loader.addListenerOrdering(ResourceReloaderKeys.Client.PARTICLES, id);
+	}
+}
