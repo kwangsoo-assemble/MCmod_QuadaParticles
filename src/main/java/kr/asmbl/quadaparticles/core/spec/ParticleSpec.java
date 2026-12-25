@@ -13,7 +13,7 @@ import java.util.List;
  * @param name     «이름공간:이름»
  * @param textures 그림 이름들 — 적힌 차례 그대로 · 비지 않는다
  */
-public record ParticleSpec(String name, List<String> textures) {
+public record ParticleSpec(String name, List<String> textures, Look look) {
 	public ParticleSpec {
 		textures = List.copyOf(textures);
 	}

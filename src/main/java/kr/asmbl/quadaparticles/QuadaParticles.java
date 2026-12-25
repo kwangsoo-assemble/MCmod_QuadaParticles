@@ -5,6 +5,8 @@
  */
 package kr.asmbl.quadaparticles;
 
+import kr.asmbl.quadaparticles.addon.iris.IrisHandover;
+import kr.asmbl.quadaparticles.mc.draw.QuadaLayers;
 import kr.asmbl.quadaparticles.mc.part.QuadaGroup;
 import kr.asmbl.quadaparticles.mc.reg.PackParticleListener;
 import net.fabricmc.api.ClientModInitializer;
@@ -24,6 +26,7 @@ public final class QuadaParticles implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ParticleGroupRegistry.register(QuadaGroup.TYPE, QuadaGroup::new);
+		IrisHandover.run(QuadaLayers.worldPipelines());
 
 		Identifier id = Identifier.fromNamespaceAndPath(MOD_ID, "particles");
 		ResourceLoader loader = ResourceLoader.get(PackType.CLIENT_RESOURCES);

@@ -65,7 +65,7 @@ final class PackParticles {
 				this.originals.put(id, table.get(type));
 			}
 			QuadaProvider provider = this.providers.computeIfAbsent(id, key -> new QuadaProvider());
-			provider.bind(sprites(entry.getValue(), sprites, missing));
+			provider.bind(sprites(entry.getValue(), sprites, missing), entry.getValue().look());
 			table.put(type, provider);
 		}
 

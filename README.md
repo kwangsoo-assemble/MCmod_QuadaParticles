@@ -7,9 +7,10 @@ This mod was written with an AI coding tool (Claude Code) and is checked by the 
 
 | Item | Value |
 |---|---|
-| Version | `0.1.0` (first test build) |
+| Version | `0.2.0` (test build) |
 | Target | Minecraft 26.4.1, Fabric, client only |
 | Requires | Fabric Loader 0.20.1+, Fabric API |
+| Works with | Iris (optional) |
 | Java | 25 |
 
 ## What it does
@@ -17,6 +18,7 @@ This mod was written with an AI coding tool (Claude Code) and is checked by the 
 - Reads `assets/<namespace>/particles/<name>.json` files that have a `quada` block.
 - Registers each one as a real particle type, so anything that spawns particles by name can use it.
 - Picks up new, changed and removed particles on a resource reload (F3+T), without a restart.
+- Draws particles as normal, as added light, or through walls, with and without an Iris shader pack.
 - Keeps the last working version of a particle when its file has an error, and logs which field is wrong.
 
 This build shows one still picture for two seconds.

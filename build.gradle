@@ -22,6 +22,9 @@ dependencies {
 	implementation fabricApi.module("fabric-particles-v1", project.fabric_api_version)
 	implementation fabricApi.module("fabric-resource-loader-v1", project.fabric_api_version)
 
+	// 컴파일 전용 — 게임에서는 프로필의 Iris 를 쓴다(없어도 켜진다) · 파일은 .libs/ 에 복사해 둔다
+	compileOnly files(".libs/${project.iris_jar}")
+
 	testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
