@@ -5,7 +5,7 @@ Minecraft 26.4.1 클라 전용 Fabric 모드 QuadaParticles(mod id `quadaparticl
 - 설계 정본: 하네스 `projects/custom_particle_mod/design/파티클_등록과_규격/plan.md`(짜임 3절 · JSON 규격 4절 · 만드는 순서 6절)
 - ⚠ **독립 제작 울타리** — 무엇이든 열기 전에 하네스 `projects/custom_particle_mod/design/파티클_등록과_규격/rawplan.md` 1절을 읽는다
 - 빌드: `JAVA_HOME="C:/Program Files/Java/jdk-25.0.4.1+1" ./gradlew build` → `build/libs/quadaparticles-<판>+26.4.1.jar` · 단위 시험(JUnit)이 같이 돈다
-- 컴파일 전용 jar: `.libs/` 에 26.4.1 클라 프로필의 Iris · Figura 를 복사한다(이름은 `gradle.properties` `iris_jar` · `figura_jar` · git 에 안 올린다)
+- 컴파일 전용 jar: `.libs/` 에 26.4.1 클라 프로필의 Iris · Figura 를 복사한다(이름은 `gradle.properties` `iris_jar` · `figura_jar` · git 에 안 올린다) · `luaj_jar` 는 Figura jar 안 `META-INF/jars/` 에서 꺼내 같은 폴더에 둔다
 - 게임 없이 보기: 하네스 `particle_visual.py` 가 `build/libs` 의 최신 jar 로 `core/tool/SimDump` 를 부른다 — `core/` 를 고쳤으면 빌드부터
 - 판: `gradle.properties` `mod_version` — jar 코드가 바뀌면 올린다
 - 올리기: 하네스 `repos.py publish quadaparticles` 로만 · 배포: 하네스 `deploy_2641.py`
@@ -22,7 +22,9 @@ Minecraft 26.4.1 클라 전용 Fabric 모드 QuadaParticles(mod id `quadaparticl
 - **Iris 클래스는 `addon/iris`, Figura 클래스는 `addon/figura` 밖에서 쓰지 않는다** — 둘 다 없이도 켜져야 한다(`IsolationTest` 가 막는다)
 - **셈은 `SimParticle` 한 벌이다** — 차례(중력 → 이동 → 마찰)와 수명은 바닐라와 같게 둔다. 다르면 같은 숫자가 다르게 난다
 - **바닐라 칸(자리 · 속도 · 중력 · 색)은 부른 쪽 것이다** — Figura 가 바로 읽고 쓴다. 틱마다 가져와 셈하고 도로 넣는다
-- **난수는 씨앗값에서만 뽑는다** — `Math.random` 을 섞으면 화면마다 모습이 갈린다
+- **난수는 씨앗값에서만 뽑는다** — `Math.random` 을 섞으면 화면마다 모습이 갈린다 · 멀다고 수식을 건너뛰면 난수 차례가 어긋나 역시 갈린다
+- **마인크래프트에 닿는 것은 `SimWorld`(묻기) · `Out`(내보내기) 두 창구로만** — `LevelWorld` 와 시뮬의 `BoxWorld` 가 같은 창구를 채운다
+- **바람 · 힘 지점의 이름은 CH 와의 약속이다** — 전역 상태 `quadaParticles`(`addon/figura/SharedAir`) · 하네스 `custom_particle.ms` 와 같이 고친다
 - **새 칸은 `SpecReader` 의 «아는 칸» 과 `docs/` 에 같이 넣는다** — 모르는 칸은 오류로 알린다
 - **등록부를 연 뒤에는 `finally` 로 닫는다** · `freeze()` 를 다시 부르지 않는다(태그가 묶여 있어 예외)
 - **리소스 읽기를 멈추지 않는다** — 틀린 파일은 로그에 적고 그 이름만 앞 판을 이어 쓴다

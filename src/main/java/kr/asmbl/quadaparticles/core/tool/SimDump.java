@@ -15,39 +15,97 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Stream;
+import kr.asmbl.quadaparticles.core.sim.Air;
+import kr.asmbl.quadaparticles.core.sim.Child;
+import kr.asmbl.quadaparticles.core.sim.Limits;
+import kr.asmbl.quadaparticles.core.sim.Out;
+import kr.asmbl.quadaparticles.core.sim.Passer;
 import kr.asmbl.quadaparticles.core.sim.SimParticle;
 import kr.asmbl.quadaparticles.core.spec.Look;
 import kr.asmbl.quadaparticles.core.spec.ParticleSpec;
 import kr.asmbl.quadaparticles.core.spec.SpecBook;
 import kr.asmbl.quadaparticles.core.spec.Var;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 게임 없이 파티클을 돌려 틱마다의 값을 적는다 — 하네스 시뮬 도구가 부른다.
  * 표준 입력으로 {@link Request} 를, 표준 출력으로 {@link Answer} 를 JSON 으로 주고받는다.
  */
 public final class SimDump {
-	private SimDump() {
+	private static final double[] PERSON = {0.6, 1.8};
+
+	private final Request request;
+	private final Map<String, ParticleSpec> specs;
+	private final List<Track> tracks = new ArrayList<>();
+	private final List<Event> events = new ArrayList<>();
+	private List<Living> alive = new ArrayList<>();
+	private final List<Living> newborn = new ArrayList<>();
+	private int tick;
+	private int children;
+
+	private SimDump(Request request, Map<String, ParticleSpec> specs) {
+		this.request = request;
+		this.specs = specs;
 	}
 
-	/** @param files 이름 → 파티클 파일의 글 · 이어받는 파일까지 */
-	private record Request(Map<String, String> files, String name, int ticks, List<double[]> boxes, double[] eye, double light, List<Spawn> spawns) {
+	/**
+	 * @param files 이름 → 파티클 파일의 글 · 이어받는 파일까지
+	 * @param water 없으면 null — air 도 같다
+	 */
+	private record Request(Map<String, String> files, String name, int ticks, List<double[]> boxes, double[] eye, double light,
+			BoxWorld.@Nullable Water water, @Nullable Air air, List<Walker> walkers, List<Spawn> spawns) {
 	}
 
-	/** @param lifetime 안 주면 null — gravity 도 같다 */
-	private record Spawn(long seed, double[] pos, double[] vel, Map<String, Double> vars, Integer lifetime, Double gravity, Boolean physics) {
+	/** 곧게 걷는 사람 하나 — from 은 발 자리, vel 은 한 틱에 가는 만큼 */
+	private record Walker(double[] from, double[] vel) {
+		Passer at(int tick) {
+			double x = this.from[0] + this.vel[0] * tick;
+			double y = this.from[1] + this.vel[1] * tick;
+			double z = this.from[2] + this.vel[2] * tick;
+			double half = PERSON[0] / 2;
+			return new Passer(new double[] {x - half, y, z - half, x + half, y + PERSON[1], z + half}, this.vel[0], this.vel[1], this.vel[2]);
+		}
+	}
+
+	/**
+	 * @param color    부른 쪽이 준 색 {r, g, b}
+	 * @param lifetime 안 주면 null — gravity 도 같다
+	 */
+	private record Spawn(long seed, double[] pos, double[] vel, double[] color, @Nullable Map<String, Double> vars,
+			@Nullable Integer lifetime, @Nullable Double gravity, @Nullable Boolean physics) {
 	}
 
 	/**
 	 * @param problems 틀린 파일의 이름 → 틀린 곳. 부른 파일이 틀렸으면 나머지는 비어 있다
-	 * @param tracks   파티클마다 · 틱마다 · columns 차례의 값
+	 * @param doubts   읽히기는 했지만 게임에서 어긋날 곳
 	 */
-	private record Answer(Map<String, List<String>> problems, List<String> textures, Shown look, List<String> columns, List<List<double[]>> tracks) {
+	private record Answer(Map<String, List<String>> problems, Map<String, List<String>> doubts, Map<String, Kind> kinds,
+			List<String> columns, List<Track> tracks, List<Event> events) {
+	}
+
+	/** @param looks 단계마다의 모습 */
+	private record Kind(List<String> textures, List<Shown> looks) {
 	}
 
 	private record Shown(String layer, @SerializedName("see_through") boolean seeThrough, int light) {
 		static Shown of(Look look) {
 			return new Shown(look.layer().name().toLowerCase(Locale.ROOT), look.seeThrough(), look.light());
 		}
+	}
+
+	/**
+	 * 파티클 하나.
+	 *
+	 * @param from 태어난 틱
+	 * @param rows 틱마다 · columns 차례의 값
+	 */
+	private record Track(String kind, int from, List<double[]> rows) {
+	}
+
+	/** 소리이거나, 우리가 돌릴 수 없는(바닐라) 파티클을 낸 일 */
+	private record Event(int tick, String what, String id, double[] pos, double[] values) {
 	}
 
 	public static void main(String[] args) throws IOException {
@@ -58,45 +116,122 @@ public final class SimDump {
 
 	private static Answer answer(Request request) {
 		SpecBook book = SpecBook.read(request.files());
-		ParticleSpec spec = book.specs().get(request.name());
-		if (spec == null) {
-			return new Answer(book.problems(), List.of(), null, List.of(), List.of());
+		SimDump dump = new SimDump(request, book.specs());
+		if (book.specs().containsKey(request.name())) {
+			dump.run();
 		}
-		List<List<double[]>> tracks = new ArrayList<>();
-		for (Spawn spawn : request.spawns()) {
-			tracks.add(track(spec, spawn, request));
+		Map<String, Kind> kinds = new TreeMap<>();
+		for (Track track : dump.tracks) {
+			ParticleSpec spec = book.specs().get(track.kind());
+			kinds.computeIfAbsent(track.kind(), name -> new Kind(spec.textures(),
+					spec.program().phases().stream().map(phase -> Shown.of(phase.look())).toList()));
 		}
-		return new Answer(book.problems(), spec.textures(), Shown.of(spec.look()), Arrays.stream(Var.values()).map(Var::word).toList(), tracks);
+		List<String> columns = Stream.concat(Arrays.stream(Var.values()).map(Var::word), Stream.of("phase")).toList();
+		return new Answer(book.problems(), book.doubts(), kinds, columns, dump.tracks, dump.events);
 	}
 
-	private static List<double[]> track(ParticleSpec spec, Spawn spawn, Request request) {
-		SimParticle particle = new SimParticle(spec.program(), spawn.pos()[0], spawn.pos()[1], spawn.pos()[2],
-				spawn.vel()[0], spawn.vel()[1], spawn.vel()[2]);
+	private void run() {
+		for (Spawn spawn : this.request.spawns()) {
+			first(spawn);
+		}
+		while (!this.newborn.isEmpty() || !this.alive.isEmpty()) {
+			this.alive.addAll(this.newborn);
+			this.newborn.clear();
+			this.alive.forEach(Living::write);
+			if (this.tick == this.request.ticks()) {
+				return;
+			}
+			this.tick++;
+			this.children = 0;
+			BoxWorld world = world();
+			this.alive.forEach(each -> each.particle.tick(world, each, each.collides));
+			this.alive = new ArrayList<>(this.alive.stream().filter(each -> !each.particle.isDead()).toList());
+			this.newborn.forEach(each -> each.particle.birth(each.seed, world, each.collides));
+		}
+	}
+
+	private void first(Spawn spawn) {
+		Living living = new Living(this.request.name(), spawn.pos(), spawn.vel(), spawn.seed(), 0,
+				spawn.physics() == null || spawn.physics(), spawn.color());
 		if (spawn.lifetime() != null) {
-			particle.giveLifetime(spawn.lifetime());
+			living.particle.giveLifetime(spawn.lifetime());
 		}
 		if (spawn.gravity() != null) {
-			particle.giveGravity(spawn.gravity());
+			living.particle.giveGravity(spawn.gravity());
 		}
 		if (spawn.vars() != null) {
-			spawn.vars().forEach(particle::setVar);
+			spawn.vars().forEach(living.particle::setVar);
 		}
-		boolean collides = spawn.physics() == null || spawn.physics();
-
-		List<double[]> track = new ArrayList<>();
-		particle.birth(spawn.seed(), new BoxWorld(request.boxes(), request.eye(), 0, request.light()));
-		while (!particle.isDead() && track.size() <= request.ticks()) {
-			track.add(row(particle, spec.textures().size()));
-			particle.tick(new BoxWorld(request.boxes(), request.eye(), track.size(), request.light()), collides);
-		}
-		return track;
+		living.particle.birth(living.seed, world(), living.collides);
+		this.newborn.add(living);
 	}
 
-	private static double[] row(SimParticle particle, int frames) {
-		double[] row = new double[Var.values().length];
-		for (Var var : Var.values()) {
-			row[var.ordinal()] = var == Var.FRAME ? particle.frame(frames) : particle.get(var);
+	private BoxWorld world() {
+		return new BoxWorld(this.request.boxes(), this.request.eye(), this.request.light(), this.request.water(),
+				this.request.walkers().stream().map(walker -> walker.at(this.tick)).toList(),
+				this.request.air() == null ? Air.CALM : this.request.air(), this.tick);
+	}
+
+	/** 살아 있는 파티클 하나 */
+	private final class Living implements Out {
+		private final ParticleSpec spec;
+		private final SimParticle particle;
+		private final Track track;
+		private final long seed;
+		private final int depth;
+		private final boolean collides;
+		/** 받은 색 — 게임처럼 수식의 색에 곱한다 */
+		private final double[] tint;
+
+		Living(String name, double[] pos, double[] vel, long seed, int depth, boolean collides, double[] tint) {
+			this.spec = SimDump.this.specs.get(name);
+			this.particle = new SimParticle(this.spec.program(), pos[0], pos[1], pos[2], vel[0], vel[1], vel[2]);
+			this.track = new Track(name, SimDump.this.tick, new ArrayList<>());
+			this.seed = seed;
+			this.depth = depth;
+			this.collides = collides;
+			this.tint = tint;
+			SimDump.this.tracks.add(this.track);
 		}
-		return row;
+
+		void write() {
+			double[] row = new double[Var.values().length + 1];
+			for (Var var : Var.values()) {
+				row[var.ordinal()] = this.particle.get(var);
+			}
+			row[Var.FRAME.ordinal()] = this.spec.textures().isEmpty() ? 0 : this.particle.frame(this.spec.textures().size());
+			for (int i = 0; i < this.tint.length; i++) {
+				row[Var.R.ordinal() + i] *= this.tint[i];
+			}
+			row[row.length - 1] = this.particle.phase();
+			this.track.rows().add(row);
+		}
+
+		@Override
+		public boolean emit(Child child) {
+			if (this.depth >= Limits.DEPTH || SimDump.this.children >= Limits.CHILDREN_PER_TICK) {
+				return false;
+			}
+			SimDump.this.children++;
+			double[] pos = {child.x(), child.y(), child.z()};
+			double[] vel = {child.xd(), child.yd(), child.zd()};
+			if (!SimDump.this.specs.containsKey(child.particle())) {
+				SimDump.this.events.add(new Event(SimDump.this.tick, "emit", child.particle(), pos, vel));
+				return true;
+			}
+			double[] tint = {1, 1, 1};
+			if (child.color() != null) {
+				Arrays.setAll(tint, i -> child.color()[i] * this.tint[i]);
+			}
+			Living living = new Living(child.particle(), pos, vel, child.seed(), this.depth + 1, true, tint);
+			child.vars().forEach(living.particle::setVar);
+			SimDump.this.newborn.add(living);
+			return true;
+		}
+
+		@Override
+		public void sound(String id, double x, double y, double z, double volume, double pitch) {
+			SimDump.this.events.add(new Event(SimDump.this.tick, "sound", id, new double[] {x, y, z}, new double[] {volume, pitch}));
+		}
 	}
 }

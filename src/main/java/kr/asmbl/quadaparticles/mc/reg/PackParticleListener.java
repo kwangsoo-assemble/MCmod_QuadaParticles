@@ -77,6 +77,8 @@ public final class PackParticleListener implements PreparableReloadListener {
 			broken.add(Identifier.parse(name));
 			QuadaParticles.LOGGER.error("{} 이 틀렸다 - 앞서 읽은 것이 있으면 그것을 이어 쓴다\n  {}", places.get(name), String.join("\n  ", problems));
 		});
+		book.doubts().forEach((name, doubts) ->
+				QuadaParticles.LOGGER.warn("{} 은 읽었지만 어긋난 곳이 있다\n  {}", places.get(name), String.join("\n  ", doubts)));
 		Map<Identifier, ParticleSpec> specs = new TreeMap<>();
 		book.specs().forEach((name, spec) -> specs.put(Identifier.parse(name), spec));
 		return new Loaded(specs, broken);

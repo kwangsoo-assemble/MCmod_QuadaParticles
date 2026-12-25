@@ -5,11 +5,16 @@
  */
 package kr.asmbl.quadaparticles;
 
+import kr.asmbl.quadaparticles.addon.figura.SharedAir;
 import kr.asmbl.quadaparticles.addon.iris.IrisHandover;
 import kr.asmbl.quadaparticles.mc.draw.QuadaLayers;
 import kr.asmbl.quadaparticles.mc.part.QuadaGroup;
 import kr.asmbl.quadaparticles.mc.reg.PackParticleListener;
+import kr.asmbl.quadaparticles.mc.stats.Census;
+import kr.asmbl.quadaparticles.mc.stats.StatsCommand;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleGroupRegistry;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.resource.v1.reloader.ResourceReloaderKeys;
@@ -27,6 +32,9 @@ public final class QuadaParticles implements ClientModInitializer {
 	public void onInitializeClient() {
 		ParticleGroupRegistry.register(QuadaGroup.TYPE, QuadaGroup::new);
 		IrisHandover.run(QuadaLayers.worldPipelines());
+		SharedAir.connect();
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registries) -> StatsCommand.register(dispatcher));
+		ClientTickEvents.END_CLIENT_TICK.register(client -> Census.tickDone());
 
 		Identifier id = Identifier.fromNamespaceAndPath(MOD_ID, "particles");
 		ResourceLoader loader = ResourceLoader.get(PackType.CLIENT_RESOURCES);

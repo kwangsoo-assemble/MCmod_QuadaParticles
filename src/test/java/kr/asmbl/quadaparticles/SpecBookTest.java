@@ -11,9 +11,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import kr.asmbl.quadaparticles.core.expr.Expr;
 import kr.asmbl.quadaparticles.core.spec.Look;
 import kr.asmbl.quadaparticles.core.spec.ParticleSpec;
+import kr.asmbl.quadaparticles.core.spec.Phase;
 import kr.asmbl.quadaparticles.core.spec.SpecBook;
+import kr.asmbl.quadaparticles.core.spec.Touch;
 import org.junit.jupiter.api.Test;
 
 class SpecBookTest {
@@ -25,6 +28,10 @@ class SpecBookTest {
 		SpecBook book = SpecBook.read(Map.of("test:a", json));
 		assertEquals(Map.of(), book.problems());
 		return book.specs().get("test:a");
+	}
+
+	private static Look look(ParticleSpec spec) {
+		return spec.program().phases().getFirst().look();
 	}
 
 	/** @param parts 줄마다 들어 있어야 할 글 — 줄 수까지 같아야 한다 */
@@ -40,9 +47,9 @@ class SpecBookTest {
 
 	@Test
 	void readsLook() {
-		assertEquals(Look.DEFAULT, read(file("")).look());
-		assertEquals(new Look(Look.Layer.ADD, true, 15), read(file("\"look\":{\"layer\":\"add\",\"see_through\":true,\"light\":15}")).look());
-		assertEquals(Look.DEFAULT, read(file("\"look\":{\"light\":\"world\"}")).look());
+		assertEquals(Look.DEFAULT, look(read(file(""))));
+		assertEquals(new Look(Look.Layer.ADD, true, 15), look(read(file("\"look\":{\"layer\":\"add\",\"see_through\":true,\"light\":15}"))));
+		assertEquals(Look.DEFAULT, look(read(file("\"look\":{\"light\":\"world\"}"))));
 	}
 
 	@Test
@@ -80,7 +87,7 @@ class SpecBookTest {
 		ParticleSpec leaf = book.specs().get("test:leaf");
 		assertEquals(List.of("test:b"), leaf.textures());
 		assertEquals(List.of("test:a"), book.specs().get("test:mid").textures());
-		assertEquals(new Look(Look.Layer.ADD, false, 7), leaf.look());
+		assertEquals(new Look(Look.Layer.ADD, false, 7), look(leaf));
 		assertEquals(2, leaf.program().birth().size());
 		assertEquals(2, leaf.program().start()[leaf.program().vars().get("heat")]);
 	}
@@ -95,5 +102,52 @@ class SpecBookTest {
 		assertEquals(Set.of("test:d"), book.specs().keySet());
 		assertTrue(book.problems().get("test:a").getFirst().contains("test:a → test:b → test:a"));
 		assertTrue(book.problems().get("test:c").getFirst().contains("minecraft:smoke"));
+	}
+
+	@Test
+	void namesTheWrongFieldInsideRulesAndPhases() {
+		fails(file("\"touch\":{\"block\":\"jump\",\"entity\":\"stick\",\"wet\":1}"), "quada.touch.wet", "quada.touch.block", "quada.touch.entity");
+		fails(file("\"body\":{\"center\":1},\"react\":{\"apart\":1},\"priority\":4"), "quada.body.center", "quada.react.apart", "quada.priority");
+		fails(file("\"rules\":{}"), "quada.rules:");
+		fails(file("\"rules\":[{\"when\":\"agee\"}]"), "quada.rules[0].when: 모르는 이름 agee", "quada.rules[0].do");
+		fails(file("\"rules\":[{\"once\":true,\"every\":3,\"do\":[\"remove\"]}]"), "quada.rules[0]: once");
+		fails(file("\"rules\":[{\"every\":0,\"do\":[\"die\",{\"notify\":\"a\"}]}]"), "quada.rules[0].every", "quada.rules[0].do[0]", "quada.rules[0].do[1]");
+		fails(file("\"rules\":[{\"do\":[{\"set\":{\"age\":1}},{\"phase\":\"b\"}]}],\"phases\":{\"a\":{}},\"start\":\"c\""),
+				"quada.rules[0].do[0].set.age", "quada.rules[0].do[1].phase", "quada.start");
+		fails(file("\"rules\":[{\"do\":[{\"emit\":{\"from\":{\"cube\":1},\"inherit\":[\"size\"],\"toward\":[1,2]}}]}]"),
+				"quada.rules[0].do[0].emit.from", "quada.rules[0].do[0].emit.toward", "quada.rules[0].do[0].emit.inherit", "quada.rules[0].do[0].emit.particle");
+		fails(file("\"phases\":{\"a\":{\"tick\":{\"sise\":1},\"birth\":{}}}"), "quada.phases.a.birth", "quada.phases.a.tick.sise");
+	}
+
+	@Test
+	void parentsShareRulesAndPhases() {
+		SpecBook book = SpecBook.read(Map.of(
+				"test:base", file("\"rules\":[{\"do\":[\"remove\"]}],\"phases\":{\"a\":{\"touch\":{\"block\":\"bounce\",\"strength\":0.2}}}"),
+				"test:leaf", "{\"quada\":{\"parent\":\"test:base\",\"rules\":[],\"phases\":{\"a\":{\"touch\":{\"strength\":0.9}},\"b\":{}}}}"));
+		assertEquals(Map.of(), book.problems());
+		List<Phase> phases = book.specs().get("test:leaf").program().phases();
+		assertEquals(List.of("", "a", "b"), phases.stream().map(Phase::name).toList());
+		assertEquals(List.of(), phases.getFirst().rules());
+		assertEquals(Touch.Response.BOUNCE, phases.get(1).touch().block());
+		assertEquals(new Expr.Num(0.9), phases.get(1).touch().strength());
+	}
+
+	@Test
+	void doubtsWhatOtherFilesDoNotHave() {
+		String emit = "{\"do\":[{\"emit\":{\"particle\":\"%s\",\"vars\":{\"heat\":1}}}]}";
+		SpecBook book = SpecBook.read(Map.of(
+				"test:a", file("\"rules\":[" + String.join(",", emit.formatted("test:b"), emit.formatted("test:c"), emit.formatted("flame"), emit.formatted("test:none")) + "]"),
+				"test:b", file("\"vars\":{\"heat\":0}"),
+				"test:c", file("\"vars\":{\"cold\":0}")));
+		assertEquals(Map.of(), book.problems());
+		assertEquals(Set.of("test:a"), book.doubts().keySet());
+		List<String> doubts = book.doubts().get("test:a");
+		assertEquals(3, doubts.size(), doubts.toString());
+		assertTrue(doubts.get(0).contains("test:c") && doubts.get(1).contains("minecraft:flame") && doubts.get(2).contains("test:none"));
+	}
+
+	@Test
+	void allowsAnInvisibleParticle() {
+		assertEquals(List.of(), read("{\"textures\":[],\"quada\":{\"format\":1}}").textures());
 	}
 }

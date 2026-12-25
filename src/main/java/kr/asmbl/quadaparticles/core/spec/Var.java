@@ -20,12 +20,16 @@ public enum Var {
 	LIFETIME(When.AT_BIRTH),
 
 	AGE(When.NEVER),
+	/** 지금 단계에 들어온 뒤의 나이 */
+	PHASE_AGE(When.NEVER),
 	/** 0 → 1 로 가는 나이 */
 	LIFE(When.NEVER),
 	SPEED(When.NEVER), ON_GROUND(When.NEVER),
+	/** 새 면에 닿은 틱에만 1 */
+	TOUCHED(When.NEVER),
 	/** 첫 틱 · 마지막 틱에만 1 */
 	BORN(When.NEVER), ENDING(When.NEVER),
-	DISTANCE(When.NEVER), TIME(When.NEVER), LIGHT(When.NEVER);
+	IN_WATER(When.NEVER), DISTANCE(When.NEVER), TIME(When.NEVER), LIGHT(When.NEVER);
 
 	public static final int DRAWN = ROLL.ordinal() + 1;
 

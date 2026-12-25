@@ -12,7 +12,7 @@ The particle is then called `<namespace>:<name>`.
 
 | Field | Meaning |
 |---|---|
-| `textures` | Same as in vanilla. `mypack:spark` is `assets/mypack/textures/particle/spark.png` |
+| `textures` | Same as in vanilla. `mypack:spark` is `assets/mypack/textures/particle/spark.png`. `[]` makes an invisible particle, which is useful as the root of a bigger effect |
 | `quada` | Marks the file as ours. Files without it are left to vanilla |
 | `quada.format` | Always `1` |
 
@@ -29,9 +29,16 @@ Take the file out of the pack and reload to get the vanilla particle back.
 | `keep` | Values worked out once at birth and kept |
 | `birth` | Values set once at birth |
 | `tick` | Values worked out again every tick |
+| `body` | Size of the box that touches things |
+| `touch` | What happens when it touches blocks, bodies or water |
+| `react` | How much wind and other pushes move it |
 | `look` | How the particle is drawn |
+| `rules` | When something happens, do something |
+| `phases` `start` | Named stages of its life, and the one to begin in |
+| `priority` | `0` to `3`. When there are too many particles, low ones are left out first. `1` when left out |
 
-Every number in `keep`, `birth` and `tick` can also be a formula in quotes.
+Almost every number can also be a formula in quotes.
+Only `vars`, `curves`, `every`, `priority` and `light` need a plain number.
 Fields run in the order they are written, and each one sees the result of the ones above it.
 
 ```json
@@ -75,8 +82,11 @@ You can read all of these in a formula.
 | `lifetime` | Life in ticks | `40` | `birth` |
 | `age` | Ticks since birth | | |
 | `life` | Age from 0 to 1 | | |
-| `speed` | Length of the speed | | |
+| `speed` | Length of the speed at the start of the tick. When it hits something, this is how fast it hit | | |
+| `phase_age` | Ticks since the current phase began, 1 on its first tick | | |
 | `on_ground` | 1 while it lies on a block | | |
+| `touched` | 1 on the tick it touches something new | | |
+| `in_water` | 1 while its center is under water | | |
 | `born` `ending` | 1 on the first tick, 1 on the last tick | | |
 | `distance` | Blocks to the camera | | |
 | `time` | World time in ticks | | |
@@ -99,9 +109,115 @@ A result that is not a number, such as a division by zero, is ignored and the ol
 
 ## Movement
 
-Each tick runs in the same order as a vanilla particle: `tick` formulas, gravity, move, friction.
-Particles stop at blocks and slide along them, with a box of 0.2 blocks around the center.
-On the ground they also lose 30 percent of their sideways speed each tick.
+Each tick runs in the same order as a vanilla particle: `tick` formulas, pushes, gravity, move, friction, `rules`.
+
+```json
+"body": { "width": 0.06, "height": 0.06 },
+"touch": { "block": "bounce", "strength": 0.45, "ground_friction": 0.7 },
+"react": { "wind": 0.5, "scatter": 1 }
+```
+
+| Field of `body` | Meaning | When left out |
+|---|---|---|
+| `width` `height` | Size of the box in blocks. It is not tied to `size` | `0.2` |
+| `center` | `true` puts the picture in the middle of the box. `false` puts it at the bottom, as in vanilla | `true` |
+
+| Field of `touch` | Values | When left out |
+|---|---|---|
+| `block` | `none` goes through. `slide` stops and slides along. `bounce` flies back. `stick` stays there. `remove` disappears | `slide` |
+| `strength` | Part of the speed kept in a bounce | `0.5` |
+| `ground_friction` | Part of the sideways speed kept each tick on the ground | `0.7` |
+| `entity` | Same as `block` without `stick`, for players and other living things | `none` |
+| `water` | `none`, `float` rises to the surface and follows the stream, `remove` disappears | `none` |
+
+| Field of `react` | Meaning | When left out |
+|---|---|---|
+| `wind` | How much the wind carries it | `1` |
+| `force` | How much pull points move it | `1` |
+| `scatter` | How much it is blown aside by someone who passes within 1.5 blocks | `0` |
+
+- A particle that is removed by touching still runs its rules on that tick, with `touched` at 1.
+- A particle that has come to rest looks for its ground only every 10 ticks, so many of them cost little.
+- Particles more than 64 blocks away do not touch anything.
+
+## Rules
+
+```json
+"rules": [
+  { "when": "touched && speed > 0.15",
+    "do": [{ "sound": { "id": "minecraft:block.lava.pop", "volume": 0.1, "pitch": "rand(1.4, 1.8)" } }] },
+  { "when": "on_ground && speed < 0.02",
+    "do": [{ "emit": { "particle": "minecraft:smoke" } }, "remove"] }
+]
+```
+
+| Field | Meaning |
+|---|---|
+| `when` | Formula. The rule runs on each tick where it is not 0. Without it the rule always runs |
+| `do` | List of things to do, in order |
+| `once` | `true` runs the rule only the first time |
+| `every` | Ticks to wait before the rule can run again. Cannot be used with `once` |
+
+| In `do` | Effect |
+|---|---|
+| `"remove"` | The rest of this list still runs. Then the particle is gone and later rules are skipped |
+| `{ "set": { "yd": 0.3 } }` | Changes values. The names in `keep` can be set too |
+| `{ "phase": "drop" }` | Goes to another phase from the next tick. Only the first one in a tick counts |
+| `{ "emit": { ... } }` | Makes other particles |
+| `{ "sound": { "id": ..., "volume": ..., "pitch": ... } }` | Plays a sound for this player. Volume and pitch are 1 when left out |
+
+### emit
+
+| Field | Meaning | When left out |
+|---|---|---|
+| `particle` | Name of the particle, ours or vanilla | |
+| `count` | How many | `1` |
+| `from` | Where they start, see below | `"point"` |
+| `toward` | Where a ring, disc or cone faces: `up`, `velocity`, `surface` for the side it touched, or `[x, y, z]` | `up` |
+| `speed` | Speed away from the shape. Worked out for each particle, so `rand` works | `0` |
+| `inherit` | `["color", "velocity"]` or one of them | nothing |
+| `vars` | Values for the `vars` of the new particle | its defaults |
+
+| `from` | Shape | They fly |
+|---|---|---|
+| `"point"` | One point | Any way |
+| `{ "box": [x, y, z] }` | Anywhere in a box of this size | Any way |
+| `{ "line": [x, y, z] }` | Along a line that ends there | Any way |
+| `{ "ball": radius }` | Anywhere in a ball | Outward |
+| `{ "sphere": radius }` | On the surface of a ball | Outward |
+| `{ "ring": radius }` | On a circle | Outward |
+| `{ "disc": radius }` | Anywhere in a circle | Outward |
+| `{ "cone": angle }` | One point | Within this angle of `toward`, in radians |
+
+New particles get their seed from the one that made them, so a whole effect looks the same on every screen.
+
+## Phases
+
+A phase can have its own `tick`, `touch`, `react`, `look` and `rules`.
+It starts from what is written outside of `phases` and overrides that field by field. `rules` are replaced as a whole.
+
+```json
+"tick": { "alpha": "1 - life" },
+"start": "fly",
+"phases": {
+  "fly":   { "tick": { "gravity": 0.3 }, "touch": { "block": "stick" },
+             "rules": [{ "when": "touched", "do": [{ "phase": "cling" }] }] },
+  "cling": { "touch": { "block": "stick" },
+             "rules": [{ "when": "phase_age >= 40", "do": [{ "phase": "drop" }] }] },
+  "drop":  { "tick": { "gravity": 1 }, "touch": { "block": "remove" } }
+}
+```
+
+A value set in one phase stays when the next one does not set it. Here `gravity` is still 0.3 in `cling`.
+
+## Limits
+
+- A particle can make others, and those can make others, four times deep. Two particles that make each other stop there.
+- All particles together make at most 512 others and 16 sounds in one tick.
+- From 6000 particles on, `priority` 0 is left out. 1 goes up to 7000, 2 up to 8000, and 3 up to the vanilla limit.
+
+`/qparticles stats` counts for one second and then shows how many there are of each and how long they take in one tick.
+Only you see it.
 
 ## Look
 
@@ -140,6 +256,18 @@ The global `quadaParticles` does the rest. It is `nil` for people without the mo
 | `quadaParticles:setSeed(particle, seed)` | The same seed looks the same on every screen. Call it right after `newParticle` |
 | `quadaParticles:setVar(particle, name, value)` | Changes one of the `vars` |
 | `quadaParticles:getVar(particle, name)` | Reads one of the `vars` |
+
+## Wind and pull points
+
+These come from the global shared state `quadaParticles` of FiguraFSB, so the server sets them once and everyone has the same wind.
+Without Figura the air is still.
+
+```
+{ wind: { x, y, z }, forces: { name: { x, y, z, power, radius } } }
+```
+
+- `wind` is the speed of the air in blocks per tick. A particle ends up near this speed, sooner with more air drag. With `friction` 1 it is not carried at all.
+- A pull point adds `power` to the speed each tick, less toward the edge and nothing beyond `radius`. A `power` below 0 pushes away.
 
 ## Errors
 

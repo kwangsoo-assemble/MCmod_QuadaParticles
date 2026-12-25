@@ -18,12 +18,14 @@ dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-	// 쓰는 모듈만 — 파티클 묶음 등록 · 리소스 리스너 차례
+	// 쓰는 모듈만 — 파티클 묶음 등록 · 리소스 리스너 차례 · 클라 명령 · 틱
 	implementation fabricApi.module("fabric-particles-v1", project.fabric_api_version)
 	implementation fabricApi.module("fabric-resource-loader-v1", project.fabric_api_version)
+	implementation fabricApi.module("fabric-command-api-v2", project.fabric_api_version)
+	implementation fabricApi.module("fabric-lifecycle-events-v1", project.fabric_api_version)
 
 	// 컴파일 전용 — 게임에서는 프로필의 Iris · Figura 를 쓴다(없어도 켜진다) · 파일은 .libs/ 에 복사해 둔다
-	compileOnly files(".libs/${project.iris_jar}", ".libs/${project.figura_jar}")
+	compileOnly files(".libs/${project.iris_jar}", ".libs/${project.figura_jar}", ".libs/${project.luaj_jar}")
 
 	testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"

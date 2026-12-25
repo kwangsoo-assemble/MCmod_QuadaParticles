@@ -11,9 +11,12 @@ import java.util.List;
  * 파티클 파일 한 장을 읽은 것 — 이어받기까지 풀렸다.
  *
  * @param name     «이름공간:이름»
- * @param textures 그림 이름들 — 적힌 차례 그대로 · 비지 않는다
+ * @param textures 그림 이름들 — 적힌 차례 그대로 · 비었으면 안 보이는 파티클이다
+ * @param priority 0 ~ 3 · 많이 떠 있으면 낮은 것부터 안 받는다
  */
-public record ParticleSpec(String name, List<String> textures, Look look, Program program) {
+public record ParticleSpec(String name, List<String> textures, int priority, Program program) {
+	public static final int MAX_PRIORITY = 3;
+
 	public ParticleSpec {
 		textures = List.copyOf(textures);
 	}

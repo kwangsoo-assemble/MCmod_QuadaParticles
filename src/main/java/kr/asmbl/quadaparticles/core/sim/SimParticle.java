@@ -7,6 +7,8 @@ package kr.asmbl.quadaparticles.core.sim;
 
 import java.util.List;
 import kr.asmbl.quadaparticles.core.expr.Rng;
+import kr.asmbl.quadaparticles.core.spec.Look;
+import kr.asmbl.quadaparticles.core.spec.Phase;
 import kr.asmbl.quadaparticles.core.spec.Program;
 import kr.asmbl.quadaparticles.core.spec.Program.Assign;
 import kr.asmbl.quadaparticles.core.spec.Var;
@@ -17,22 +19,22 @@ import kr.asmbl.quadaparticles.core.spec.Var;
  * <p>차례(중력 → 이동 → 마찰)와 수명은 바닐라와 같다 — 같은 숫자를 넣으면 같게 난다.
  */
 public final class SimParticle {
-	private static final double GRAVITY_PER_TICK = 0.04;
-	private static final double GROUND_FRICTION = 0.7;
-	private static final double HALF_WIDTH = 0.1;
-	/** 바닐라처럼 이보다 빠르면 블록을 안 본다 — 훑을 블록이 너무 많다 */
-	private static final double MAX_COLLIDING_SPEED = 100;
-
 	private final Program program;
 	private final double[] v;
 	private final double[] before = new double[Var.DRAWN];
 	private boolean lifetimeGiven;
 	private boolean gravityGiven;
+	private double scaleGiven = 1;
 	private Rng rng;
+	private Motion motion;
+	private Rules rules;
+	private int phase;
+	private int nextPhase = Rules.SAME;
 	private boolean dead;
 
 	public SimParticle(Program program, double x, double y, double z, double xd, double yd, double zd) {
 		this.program = program;
+		this.phase = program.first();
 		this.v = program.start().clone();
 		set(Var.X, x);
 		set(Var.Y, y);
@@ -61,6 +63,16 @@ public final class SimParticle {
 		return Math.floorMod((int) Math.floor(get(Var.FRAME)), count);
 	}
 
+	/** 지금 단계의 번호 */
+	public int phase() {
+		return this.phase;
+	}
+
+	/** 지금 단계의 모습 */
+	public Look look() {
+		return now().look();
+	}
+
 	/** 부른 쪽이 준 수명 — 파일의 birth 를 이긴다 */
 	public void giveLifetime(int ticks) {
 		this.lifetimeGiven = true;
@@ -71,6 +83,11 @@ public final class SimParticle {
 	public void giveGravity(double gravity) {
 		this.gravityGiven = true;
 		set(Var.GRAVITY, gravity);
+	}
+
+	/** 부른 쪽이 준 크기 — 히트박스에 곱한다 */
+	public void giveScale(double scale) {
+		this.scaleGiven = scale;
 	}
 
 	/** @return 파일의 vars 에 없는 이름이면 false */
@@ -97,8 +114,11 @@ public final class SimParticle {
 		return this.dead;
 	}
 
-	public void birth(long seed, SimWorld world) {
+	/** @param collides 블록 · 물 · 엔티티에 닿나 */
+	public void birth(long seed, SimWorld world, boolean collides) {
 		this.rng = new Rng(seed);
+		this.motion = new Motion(this.v, this.program.body(), (int) seed);
+		this.rules = new Rules(this.v, this.rng, seed, this.program.timers());
 		lookAround(world);
 		run(this.program.keep(), false);
 		for (Assign assign : this.program.birth()) {
@@ -111,12 +131,13 @@ public final class SimParticle {
 		if (!this.lifetimeGiven) {
 			set(Var.LIFETIME, Math.max(1, Math.rint(get(Var.LIFETIME))));
 		}
+		this.motion.fit(this.rng, this.scaleGiven, now().touch(), world, collides);
 		// 첫 틱이 오기 전에 한 번 그려진다 — 그때의 모습
-		run(this.program.tick(), true);
+		run(now().tick(), true);
 		remember();
 	}
 
-	public void tick(SimWorld world, boolean collides) {
+	public void tick(SimWorld world, Out out, boolean collides) {
 		remember();
 		double age = get(Var.AGE) + 1;
 		double lifetime = get(Var.LIFETIME);
@@ -124,20 +145,28 @@ public final class SimParticle {
 			this.dead = true;
 			return;
 		}
+		if (this.nextPhase != Rules.SAME) {
+			this.phase = this.nextPhase;
+			set(Var.PHASE_AGE, 0);
+		}
+		Phase now = now();
 		set(Var.AGE, age);
+		set(Var.PHASE_AGE, get(Var.PHASE_AGE) + 1);
 		set(Var.LIFE, age / lifetime);
 		set(Var.BORN, age == 1 ? 1 : 0);
 		set(Var.ENDING, age == lifetime ? 1 : 0);
 		lookAround(world);
-		run(this.program.tick(), false);
+		run(now.tick(), false);
 
-		this.v[Var.YD.ordinal()] -= GRAVITY_PER_TICK * get(Var.GRAVITY);
-		move(world, collides);
-		double friction = get(Var.FRICTION);
-		double sideways = get(Var.ON_GROUND) != 0 ? friction * GROUND_FRICTION : friction;
-		this.v[Var.XD.ordinal()] *= sideways;
-		this.v[Var.YD.ordinal()] *= friction;
-		this.v[Var.ZD.ordinal()] *= sideways;
+		Forces.push(this.v, this.rng, now.react(), world);
+		this.motion.fit(this.rng, this.scaleGiven, now.touch(), world, collides);
+		this.motion.step(this.rng, now.touch(), world, collides);
+		this.nextPhase = this.rules.run(now.rules(), this.motion.normal(), out);
+		this.dead = this.motion.ended() || this.rules.removed();
+	}
+
+	private Phase now() {
+		return this.program.phases().get(this.phase);
 	}
 
 	private void remember() {
@@ -150,10 +179,14 @@ public final class SimParticle {
 		double zd = get(Var.ZD);
 		set(Var.SPEED, Math.sqrt(xd * xd + yd * yd + zd * zd));
 		for (Var var : this.program.around()) {
+			double x = get(Var.X);
+			double y = get(Var.Y);
+			double z = get(Var.Z);
 			set(var, switch (var) {
-				case DISTANCE -> world.distance(get(Var.X), get(Var.Y), get(Var.Z));
+				case DISTANCE -> world.distance(x, y, z);
 				case TIME -> world.time();
-				default -> world.light(get(Var.X), get(Var.Y), get(Var.Z));
+				case IN_WATER -> Double.isNaN(world.waterTop(x, y, z)) ? 0 : 1;
+				default -> world.light(x, y, z);
 			});
 		}
 	}
@@ -171,35 +204,6 @@ public final class SimParticle {
 		double value = assign.value().eval(this.v, this.rng);
 		if (Double.isFinite(value)) {
 			this.v[assign.slot()] = value;
-		}
-	}
-
-	private void move(SimWorld world, boolean collides) {
-		double xd = get(Var.XD);
-		double yd = get(Var.YD);
-		double zd = get(Var.ZD);
-		double length = xd * xd + yd * yd + zd * zd;
-		if (!collides || length == 0 || length >= MAX_COLLIDING_SPEED * MAX_COLLIDING_SPEED) {
-			this.v[Var.X.ordinal()] += xd;
-			this.v[Var.Y.ordinal()] += yd;
-			this.v[Var.Z.ordinal()] += zd;
-			set(Var.ON_GROUND, 0);
-			return;
-		}
-		double[] move = {xd, yd, zd};
-		world.collide(get(Var.X), get(Var.Y), get(Var.Z), HALF_WIDTH, move);
-		this.v[Var.X.ordinal()] += move[0];
-		this.v[Var.Y.ordinal()] += move[1];
-		this.v[Var.Z.ordinal()] += move[2];
-		set(Var.ON_GROUND, move[1] != yd && yd < 0 ? 1 : 0);
-		if (move[0] != xd) {
-			set(Var.XD, 0);
-		}
-		if (move[1] != yd) {
-			set(Var.YD, 0);
-		}
-		if (move[2] != zd) {
-			set(Var.ZD, 0);
 		}
 	}
 }

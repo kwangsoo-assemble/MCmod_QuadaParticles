@@ -12,34 +12,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
 import kr.asmbl.quadaparticles.core.sim.SimParticle;
-import kr.asmbl.quadaparticles.core.sim.SimWorld;
 import kr.asmbl.quadaparticles.core.spec.SpecBook;
 import kr.asmbl.quadaparticles.core.spec.Var;
 import org.junit.jupiter.api.Test;
 
 class SimParticleTest {
-	/** 땅 하나(y = 0) — 카메라는 원점 */
-	private static final SimWorld GROUND = new SimWorld() {
-		@Override
-		public void collide(double x, double y, double z, double half, double[] move) {
-			move[1] = Math.max(move[1], half - y);
-		}
-
-		@Override
-		public double distance(double x, double y, double z) {
-			return Math.sqrt(x * x + y * y + z * z);
-		}
-
-		@Override
-		public double time() {
-			return 100;
-		}
-
-		@Override
-		public double light(double x, double y, double z) {
-			return 9;
-		}
-	};
+	private static final TestWorld GROUND = new TestWorld();
 
 	private static SimParticle particle(String quada, double y, double xd, double yd) {
 		SpecBook book = SpecBook.read(Map.of("test:a", "{\"textures\":[\"a\",\"b\",\"c\"],\"quada\":{\"format\":1" + quada + "}}"));
@@ -49,13 +27,13 @@ class SimParticleTest {
 
 	private static SimParticle born(String quada) {
 		SimParticle p = particle(quada, 5, 0, 0);
-		p.birth(1, GROUND);
+		p.birth(1, GROUND, true);
 		return p;
 	}
 
 	private static void ticks(SimParticle p, int count) {
 		for (int i = 0; i < count; i++) {
-			p.tick(GROUND, true);
+			p.tick(GROUND, GROUND, true);
 		}
 	}
 
@@ -63,13 +41,13 @@ class SimParticleTest {
 	@Test
 	void fallsLikeVanilla() {
 		SimParticle p = particle(",\"birth\":{\"lifetime\":30,\"gravity\":0.5,\"friction\":0.9}", 100, 0.3, 0.2);
-		p.birth(1, GROUND);
+		p.birth(1, GROUND, true);
 		double x = 0;
 		double y = 100;
 		double xd = 0.3;
 		double yd = 0.2;
 		for (int age = 0; age < 30; age++) {
-			p.tick(GROUND, true);
+			p.tick(GROUND, GROUND, true);
 			yd -= 0.04 * 0.5;
 			x += xd;
 			y += yd;
@@ -79,23 +57,23 @@ class SimParticleTest {
 			assertEquals(y, p.get(Var.Y), 1.0E-9);
 			assertFalse(p.isDead());
 		}
-		p.tick(GROUND, true);
+		p.tick(GROUND, GROUND, true);
 		assertTrue(p.isDead());
 	}
 
 	@Test
 	void restsOnTheGroundAndSlides() {
 		SimParticle p = particle(",\"birth\":{\"lifetime\":60,\"gravity\":1}", 1, 0.2, 0);
-		p.birth(1, GROUND);
+		p.birth(1, GROUND, true);
 		ticks(p, 30);
 		assertEquals(0.1, p.get(Var.Y), 1.0E-9);
 		assertEquals(1, p.get(Var.ON_GROUND));
 		assertTrue(p.get(Var.X) > 0.5 && p.get(Var.XD) < 0.01);
 
 		SimParticle through = particle(",\"birth\":{\"gravity\":1}", 1, 0, 0);
-		through.birth(1, GROUND);
+		through.birth(1, GROUND, false);
 		for (int i = 0; i < 30; i++) {
-			through.tick(GROUND, false);
+			through.tick(GROUND, GROUND, false);
 		}
 		assertTrue(through.get(Var.Y) < -1);
 	}
@@ -107,9 +85,9 @@ class SimParticleTest {
 		SimParticle a = particle(quada, 5, 0, 0);
 		SimParticle b = particle(quada, 5, 0, 0);
 		SimParticle c = particle(quada, 5, 0, 0);
-		a.birth(7, GROUND);
-		b.birth(7, GROUND);
-		c.birth(8, GROUND);
+		a.birth(7, GROUND, true);
+		b.birth(7, GROUND, true);
+		c.birth(8, GROUND, true);
 		ticks(a, 20);
 		ticks(b, 20);
 		ticks(c, 20);
@@ -126,7 +104,7 @@ class SimParticleTest {
 		p.giveGravity(0);
 		assertTrue(p.setVar("heat", 3));
 		assertFalse(p.setVar("cold", 3));
-		p.birth(1, GROUND);
+		p.birth(1, GROUND, true);
 		assertEquals(12, p.get(Var.LIFETIME));
 		assertEquals(0, p.get(Var.GRAVITY));
 		assertEquals(36, p.get(Var.SIZE));
