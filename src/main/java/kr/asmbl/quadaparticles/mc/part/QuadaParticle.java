@@ -21,6 +21,7 @@ import kr.asmbl.quadaparticles.core.sim.Tether;
 import kr.asmbl.quadaparticles.core.spec.Look;
 import kr.asmbl.quadaparticles.core.spec.Var;
 import kr.asmbl.quadaparticles.mc.draw.Drawn;
+import kr.asmbl.quadaparticles.mc.draw.Sight;
 import kr.asmbl.quadaparticles.mc.stats.Census;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -41,7 +42,7 @@ import org.jspecify.annotations.Nullable;
  * <p>Figura 는 바닐라 칸(자리 · 속도 · 중력 · 색)을 바로 읽고 쓴다. 그래서 틱마다 칸에서 가져와 셈하고 도로 넣는다.
  * 바닐라의 색 · 투명도 칸은 «부른 쪽이 준 색» 이다 — 수식이 낸 색에 곱한다.
  */
-public final class QuadaParticle extends SingleQuadParticle {
+public final class QuadaParticle extends SingleQuadParticle implements Sight.Seen {
 	/** 부른 쪽이 중력을 0 으로 준 것과 안 준 것을 가른다 */
 	private static final float GRAVITY_NOT_GIVEN = -0.0F;
 	private static final float BOX = 0.2F;
@@ -68,6 +69,8 @@ public final class QuadaParticle extends SingleQuadParticle {
 	private @Nullable UUID caller;
 	private @Nullable Listener listener;
 	private @Nullable Tether tether;
+	/** 이번 틱에 화면 안인지를 함께 묻는 것들 */
+	private Sight.@Nullable Bunch bunch;
 
 	/** ⚠ 어느 스레드에서든 불린다 — 셈은 {@link #birth} 에서 시작한다 */
 	QuadaParticle(ClientLevel level, QuadaKind kind, double x, double y, double z, double xd, double yd, double zd) {
@@ -125,6 +128,7 @@ public final class QuadaParticle extends SingleQuadParticle {
 	public void follow(Tether.Anchor anchor) {
 		Shift shift = shift();
 		this.tether = new Tether(anchor, new double[] {this.x - shift.x(), this.y - shift.y(), this.z - shift.z()}, shift);
+		moved();
 	}
 
 	/** 지금 자리에서 제 움직임만 이어 간다 */
@@ -153,7 +157,21 @@ public final class QuadaParticle extends SingleQuadParticle {
 		this.sizeGiven = scale;
 		this.sim.giveScale(scale);
 		this.setSize(BOX * scale, BOX * scale);
+		moved();
 		return this;
+	}
+
+	@Override
+	public void setPos(double x, double y, double z) {
+		super.setPos(x, y, z);
+		moved();
+	}
+
+	/** 그림이 닿는 데가 바뀌었다 — Figura 는 틱 사이에도 바꾼다 */
+	private void moved() {
+		if (this.bunch != null) {
+			this.bunch.doubt();
+		}
 	}
 
 	// ── 태어나기 · 한 틱 ──
@@ -253,6 +271,7 @@ public final class QuadaParticle extends SingleQuadParticle {
 	public void remove() {
 		if (this.isAlive()) {
 			super.remove();
+			moved();
 			tell("remove", null);
 		}
 	}
@@ -351,14 +370,28 @@ public final class QuadaParticle extends SingleQuadParticle {
 	}
 
 	/** 가운데 점만 보면 큰 그림이 화면 가장자리에서 툭 사라진다 — 크기까지 본다 */
-	boolean isIn(Frustum frustum) {
+	@Override
+	public @Nullable AABB box() {
 		if (!this.isAlive() || this.kind.sprites().isEmpty() && this.sim.look().shape() != Look.Shape.ITEM) {
-			return false;
+			return null;
 		}
 		double reach = Shaper.reach(this.sim, this.sizeGiven);
+		if (!(reach > 0)) {
+			return null;
+		}
 		Shift ahead = ahead(1);
-		return reach > 0 && frustum.isVisible(new AABB(this.xo, this.yo, this.zo, this.x, this.y, this.z)
-				.expandTowards(ahead.x(), ahead.y(), ahead.z()).inflate(reach));
+		return new AABB(this.xo, this.yo, this.zo, this.x, this.y, this.z)
+				.expandTowards(ahead.x(), ahead.y(), ahead.z()).inflate(reach);
+	}
+
+	@Override
+	public boolean wanders() {
+		return this.tether != null;
+	}
+
+	@Override
+	public void join(Sight.Bunch bunch) {
+		this.bunch = bunch;
 	}
 
 	void draw(Drawn out, float partialTick) {
