@@ -17,6 +17,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
+import kr.asmbl.quadaparticles.core.shape.Eye;
+import kr.asmbl.quadaparticles.core.shape.Shaper;
 import kr.asmbl.quadaparticles.core.sim.Air;
 import kr.asmbl.quadaparticles.core.sim.Child;
 import kr.asmbl.quadaparticles.core.sim.Limits;
@@ -35,6 +37,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class SimDump {
 	private static final double[] PERSON = {0.6, 1.8};
+	/** 이만큼 멀면 나란히 보는 것과 같다 */
+	private static final double FAR_EYE = 10_000;
 
 	private final Request request;
 	private final Map<String, ParticleSpec> specs;
@@ -42,6 +46,7 @@ public final class SimDump {
 	private final List<Event> events = new ArrayList<>();
 	private List<Living> alive = new ArrayList<>();
 	private final List<Living> newborn = new ArrayList<>();
+	private final Shaper shaper = new Shaper();
 	private int tick;
 	private int children;
 
@@ -53,9 +58,17 @@ public final class SimDump {
 	/**
 	 * @param files 이름 → 파티클 파일의 글 · 이어받는 파일까지
 	 * @param water 없으면 null — air 도 같다
+	 * @param view  네모까지 받으려면 — 안 주면 null
 	 */
 	private record Request(Map<String, String> files, String name, int ticks, List<double[]> boxes, double[] eye, double light,
-			BoxWorld.@Nullable Water water, @Nullable Air air, List<Walker> walkers, List<Spawn> spawns) {
+			BoxWorld.@Nullable Water water, @Nullable Air air, List<Walker> walkers, List<Spawn> spawns, @Nullable View view) {
+	}
+
+	/** 나란히 보는 카메라 — every 틱마다 네모를 적는다. 방향 셋은 {@link Eye} 와 같다 */
+	private record View(int every, double[] right, double[] up, double[] back) {
+		Eye eye() {
+			return new Eye(new double[] {this.back[0] * FAR_EYE, this.back[1] * FAR_EYE, this.back[2] * FAR_EYE}, this.right, this.up, this.back);
+		}
 	}
 
 	/** 곧게 걷는 사람 하나 — from 은 발 자리, vel 은 한 틱에 가는 만큼 */
@@ -89,9 +102,10 @@ public final class SimDump {
 	private record Kind(List<String> textures, List<Shown> looks) {
 	}
 
-	private record Shown(String layer, @SerializedName("see_through") boolean seeThrough, int light) {
+	private record Shown(String shape, String item, String layer, @SerializedName("see_through") boolean seeThrough, double soft, int light) {
 		static Shown of(Look look) {
-			return new Shown(look.layer().name().toLowerCase(Locale.ROOT), look.seeThrough(), look.light());
+			return new Shown(look.shape().name().toLowerCase(Locale.ROOT), look.item(), look.layer().name().toLowerCase(Locale.ROOT),
+					look.seeThrough(), look.soft(), look.light());
 		}
 	}
 
@@ -99,9 +113,10 @@ public final class SimDump {
 	 * 파티클 하나.
 	 *
 	 * @param from 태어난 틱
-	 * @param rows 틱마다 · columns 차례의 값
+	 * @param rows   틱마다 · columns 차례의 값
+	 * @param meshes 부른 틱에만 — 틱 → 꼭짓점마다 {x, y, z, u, v, alpha, shade} 를 이어 붙인 것
 	 */
-	private record Track(String kind, int from, List<double[]> rows) {
+	private record Track(String kind, int from, List<double[]> rows, Map<Integer, double[]> meshes) {
 	}
 
 	/** 소리이거나, 우리가 돌릴 수 없는(바닐라) 파티클을 낸 일 */
@@ -186,7 +201,7 @@ public final class SimDump {
 		Living(String name, double[] pos, double[] vel, long seed, int depth, boolean collides, double[] tint) {
 			this.spec = SimDump.this.specs.get(name);
 			this.particle = new SimParticle(this.spec.program(), pos[0], pos[1], pos[2], vel[0], vel[1], vel[2]);
-			this.track = new Track(name, SimDump.this.tick, new ArrayList<>());
+			this.track = new Track(name, SimDump.this.tick, new ArrayList<>(), new TreeMap<>());
 			this.seed = seed;
 			this.depth = depth;
 			this.collides = collides;
@@ -205,6 +220,23 @@ public final class SimDump {
 			}
 			row[row.length - 1] = this.particle.phase();
 			this.track.rows().add(row);
+			View view = SimDump.this.request.view();
+			if (view != null && SimDump.this.tick % view.every() == 0) {
+				this.track.meshes().put(SimDump.this.tick, mesh(view.eye()));
+			}
+		}
+
+		private double[] mesh(Eye eye) {
+			List<Double> out = new ArrayList<>();
+			double[] at = eye.at();
+			SimDump.this.shaper.pose(this.particle, 1, 1, eye,
+					this.particle.get(Var.X) - at[0], this.particle.get(Var.Y) - at[1], this.particle.get(Var.Z) - at[2]);
+			SimDump.this.shaper.draw(this.particle, 1, eye, (x, y, z, u, v, alpha, shade) -> {
+				for (double value : new double[] {x + at[0], y + at[1], z + at[2], u, v, alpha, shade}) {
+					out.add(Math.round(value * 10_000) / 10_000.0);
+				}
+			});
+			return out.stream().mapToDouble(Double::doubleValue).toArray();
 		}
 
 		@Override

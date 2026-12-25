@@ -16,16 +16,22 @@ import java.util.Set;
 import kr.asmbl.quadaparticles.QuadaParticles;
 import kr.asmbl.quadaparticles.core.spec.ParticleSpec;
 import kr.asmbl.quadaparticles.mc.draw.QuadaLayers;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.commands.ParseContext;
 import net.minecraft.commands.arguments.ParticleArgument;
 import net.minecraft.commands.arguments.ValidationWrapper;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /** 이름 하나의 규격에 그림을 붙인 것. 팩을 다시 읽으면 새로 만든다. */
 public final class QuadaKind {
@@ -38,6 +44,7 @@ public final class QuadaKind {
 
 	private final Map<String, Optional<ParticleOptions>> children = new HashMap<>();
 	private final Map<String, Optional<SoundEvent>> sounds = new HashMap<>();
+	private final Map<String, Optional<ItemStackRenderState>> items = new HashMap<>();
 	/** 이미 알린 문제 — 같은 파티클이 수백 개 떠 있어도 로그는 한 번만 */
 	private final Set<String> told = new HashSet<>();
 
@@ -86,6 +93,25 @@ public final class QuadaKind {
 				QuadaParticles.LOGGER.warn("{} 의 소리 이름이 틀렸다 - {}", this.spec.name(), key);
 			}
 			return Optional.ofNullable(id).map(SoundEvent::createVariableRangeEvent);
+		});
+	}
+
+	/**
+	 * 아이템 모델 — 팩의 items 폴더에 있는 이름이면 진짜 아이템이 아니어도 된다.
+	 * 처음 잡은 모습을 팩을 다시 읽을 때까지 쓴다. 시간에 따라 바뀌는 모델은 멈춰 있다.
+	 */
+	Optional<ItemStackRenderState> item(String name, ClientLevel level) {
+		return this.items.computeIfAbsent(name, key -> {
+			Identifier id = Identifier.tryParse(key);
+			if (id == null) {
+				QuadaParticles.LOGGER.warn("{} 의 아이템 모델 이름이 틀렸다 - {}", this.spec.name(), key);
+				return Optional.empty();
+			}
+			ItemStack stack = new ItemStack(Items.PAPER);
+			stack.set(DataComponents.ITEM_MODEL, id);
+			ItemStackRenderState model = new ItemStackRenderState();
+			Minecraft.getInstance().getItemModelResolver().updateForTopItem(model, stack, ItemDisplayContext.NONE, level, null, 0);
+			return Optional.of(model);
 		});
 	}
 

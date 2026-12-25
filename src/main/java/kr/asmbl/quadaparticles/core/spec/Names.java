@@ -19,7 +19,7 @@ final class Names {
 
 	Names() {
 		for (Var var : Var.values()) {
-			if (var != Var.FRAME) {
+			if (!var.isInLook()) {
 				this.slots.put(var.word(), var.ordinal());
 			}
 		}

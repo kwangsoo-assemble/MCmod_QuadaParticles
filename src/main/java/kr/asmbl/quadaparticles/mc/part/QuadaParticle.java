@@ -6,29 +6,27 @@
 package kr.asmbl.quadaparticles.mc.part;
 
 import java.util.concurrent.ThreadLocalRandom;
+import kr.asmbl.quadaparticles.core.shape.Pose;
+import kr.asmbl.quadaparticles.core.shape.Shaper;
 import kr.asmbl.quadaparticles.core.sim.Child;
 import kr.asmbl.quadaparticles.core.sim.Limits;
 import kr.asmbl.quadaparticles.core.sim.Out;
 import kr.asmbl.quadaparticles.core.sim.SimParticle;
 import kr.asmbl.quadaparticles.core.spec.Look;
 import kr.asmbl.quadaparticles.core.spec.Var;
+import kr.asmbl.quadaparticles.mc.draw.Drawn;
 import kr.asmbl.quadaparticles.mc.stats.Census;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.culling.Frustum;
-import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -41,7 +39,6 @@ public final class QuadaParticle extends SingleQuadParticle {
 	/** 부른 쪽이 중력을 0 으로 준 것과 안 준 것을 가른다 */
 	private static final float GRAVITY_NOT_GIVEN = -0.0F;
 	private static final float BOX = 0.2F;
-	private static final double CORNER = Math.sqrt(2);
 
 	private final QuadaKind kind;
 	private final SimParticle sim;
@@ -222,33 +219,36 @@ public final class QuadaParticle extends SingleQuadParticle {
 
 	/** 가운데 점만 보면 큰 그림이 화면 가장자리에서 툭 사라진다 — 크기까지 본다 */
 	boolean isIn(Frustum frustum) {
-		double reach = Math.max(this.sim.between(Var.SIZE, 0), this.sim.between(Var.SIZE, 1)) * this.sizeGiven * CORNER;
-		return this.isAlive() && reach > 0 && !this.kind.sprites().isEmpty()
-				&& frustum.isVisible(new AABB(this.xo, this.yo, this.zo, this.x, this.y, this.z).inflate(reach));
+		if (!this.isAlive() || this.kind.sprites().isEmpty() && this.sim.look().shape() != Look.Shape.ITEM) {
+			return false;
+		}
+		double reach = Shaper.reach(this.sim, this.sizeGiven);
+		return reach > 0 && frustum.isVisible(new AABB(this.xo, this.yo, this.zo, this.x, this.y, this.z).inflate(reach));
 	}
 
-	@Override
-	public void extract(QuadParticleRenderState out, Camera camera, float partialTick) {
-		float size = drawn(Var.SIZE, partialTick) * this.sizeGiven;
+	void draw(Drawn out, float partialTick) {
 		int color = ARGB.colorFromFloat(
 				channel(Var.ALPHA, this.alpha, partialTick),
 				channel(Var.R, this.rCol, partialTick),
 				channel(Var.G, this.gCol, partialTick),
 				channel(Var.B, this.bCol, partialTick));
-		if (size <= 0 || ARGB.alpha(color) == 0) {
+		if (ARGB.alpha(color) == 0) {
 			return;
 		}
-		Quaternionf rotation = new Quaternionf(camera.rotation()).rotateZ(drawn(Var.ROLL, partialTick));
-		Vec3 eye = camera.position();
+		double[] eye = out.eye().at();
+		Pose pose = out.shaper().pose(this.sim, partialTick, this.sizeGiven, out.eye(),
+				Mth.lerp(partialTick, this.xo, this.x) - eye[0],
+				Mth.lerp(partialTick, this.yo, this.y) - eye[1],
+				Mth.lerp(partialTick, this.zo, this.z) - eye[2]);
+		Look look = this.sim.look();
+		int light = this.getLightCoords(partialTick);
+		if (look.shape() == Look.Shape.ITEM) {
+			this.kind.item(look.item(), this.level).ifPresent(model -> out.item(model, pose, light));
+			return;
+		}
 		int frame = this.sim.frame(this.kind.sprites().size());
-		TextureAtlasSprite sprite = this.kind.sprites().get(frame);
-		out.add(this.kind.layer(this.sim.phase(), frame),
-				(float) (Mth.lerp(partialTick, this.xo, this.x) - eye.x),
-				(float) (Mth.lerp(partialTick, this.yo, this.y) - eye.y),
-				(float) (Mth.lerp(partialTick, this.zo, this.z) - eye.z),
-				rotation.x, rotation.y, rotation.z, rotation.w,
-				size, sprite.getU0(), sprite.getU1(), sprite.getV0(), sprite.getV1(),
-				color, this.getLightCoords(partialTick));
+		out.shaper().draw(this.sim, partialTick, out.eye(),
+				out.brush(this.kind.layer(this.sim.phase(), frame), look.soft(), this.kind.sprites().get(frame), color, light));
 	}
 
 	private float channel(Var var, float given, float partialTick) {
@@ -264,7 +264,7 @@ public final class QuadaParticle extends SingleQuadParticle {
 		return QuadaGroup.TYPE;
 	}
 
-	/** 우리는 {@link #extract} 에서 그림마다 고른다 — 다른 모드가 물을 때만 쓰인다 */
+	/** 우리는 {@link #draw} 에서 그림마다 고른다 — 다른 모드가 물을 때만 쓰인다 */
 	@Override
 	protected Layer getLayer() {
 		return this.kind.sprites().isEmpty() ? Layer.TRANSLUCENT : this.kind.layer(0, 0);

@@ -7,7 +7,7 @@ This mod was written with an AI coding tool (Claude Code) and is checked by the 
 
 | Item | Value |
 |---|---|
-| Version | `0.4.0` (test build) |
+| Version | `0.5.0` (test build) |
 | Target | Minecraft 26.4.1, Fabric, client only |
 | Requires | Fabric Loader 0.20.1+, Fabric API |
 | Works with | Iris, Figura, FiguraFSB (all optional) |
@@ -22,11 +22,13 @@ This mod was written with an AI coding tool (Claude Code) and is checked by the 
 - Lets particles bounce, slide, stick or float, with a box of their own size.
 - Runs rules, for example to play a sound and make smoke when a particle lands, and lets one particle set off a whole effect.
 - Carries particles with wind and pull points that a server sets for everyone, and blows them aside when someone walks by.
-- Draws particles as normal, as added light, or through walls, with and without an Iris shader pack.
+- Draws a particle as a picture, crossed pictures, a small block, a ribbon along its way, or an item model.
+- Turns it to the camera, along its flight, flat on the side it hit, or any fixed way, and stretches it with speed.
+- Draws particles as normal, as added light, through walls, or with soft edges, with and without an Iris shader pack.
 - Gives Figura avatars a `quadaParticles` global: same-looking particles on every screen, and values to change.
 - Keeps the last working version of a particle when its file has an error, and logs which field is wrong.
 
-Ribbons, item models and other shapes come in later versions.
+Following avatar parts and emitters that stay on come in later versions.
 
 ## More
 

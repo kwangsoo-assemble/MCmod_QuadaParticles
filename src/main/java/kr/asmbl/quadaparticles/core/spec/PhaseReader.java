@@ -8,11 +8,17 @@ package kr.asmbl.quadaparticles.core.spec;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import kr.asmbl.quadaparticles.core.expr.Expr;
+import kr.asmbl.quadaparticles.core.spec.Look.Facing;
+import kr.asmbl.quadaparticles.core.spec.Look.Layer;
+import kr.asmbl.quadaparticles.core.spec.Look.Shape;
+import kr.asmbl.quadaparticles.core.spec.Look.Tail;
 import kr.asmbl.quadaparticles.core.spec.Program.Assign;
 import kr.asmbl.quadaparticles.core.spec.Touch.Response;
 import kr.asmbl.quadaparticles.core.spec.Touch.Water;
@@ -22,7 +28,8 @@ final class PhaseReader {
 	static final Set<String> KEYS = Set.of("tick", "touch", "react", "look", "rules");
 	private static final Set<String> TOUCH_KEYS = Set.of("block", "strength", "ground_friction", "entity", "water");
 	private static final Set<String> REACT_KEYS = Set.of("wind", "force", "scatter");
-	private static final Set<String> LOOK_KEYS = Set.of("layer", "see_through", "light", "frame");
+	private static final Set<String> LOOK_KEYS = Set.of("shape", "facing", "width", "height", "pivot", "stretch", "planes", "double_sided",
+			"tail", "tail_width", "tail_alpha", "item", "layer", "see_through", "soft", "light", "frame");
 
 	private final Fields fields;
 	private final Names names;
@@ -33,25 +40,33 @@ final class PhaseReader {
 
 	/** 칸 번호 → 수식 · 적힌 차례대로 */
 	private final Map<Integer, Assign> tick = new LinkedHashMap<>();
-	private Expr frame;
+	/** 모습 칸의 수식 — 안 적힌 것은 없다 */
+	private final Map<Var, Expr> shown = new EnumMap<>(Var.class);
+	/** 어느 단계든 적은 모습 칸 — 단계가 바뀌면 안 적은 쪽이 처음 값으로 되돌려야 한다 */
+	private final Set<Var> anyShown;
 	private Touch touch = Touch.DEFAULT;
 	private React react = React.DEFAULT;
 	private Look look = Look.DEFAULT;
 	private List<Rule> rules = List.of();
 
 	PhaseReader(Fields fields, Names names, RuleReader ruleReader, int pictures, List<Assign> keep) {
+		this(fields, names, ruleReader, pictures, keep, EnumSet.noneOf(Var.class));
+		show(Var.FRAME, byAge());
+	}
+
+	private PhaseReader(Fields fields, Names names, RuleReader ruleReader, int pictures, List<Assign> keep, Set<Var> anyShown) {
 		this.fields = fields;
 		this.names = names;
 		this.ruleReader = ruleReader;
 		this.pictures = pictures;
 		this.keep = keep;
-		this.frame = byAge();
+		this.anyShown = anyShown;
 	}
 
 	PhaseReader copy() {
-		PhaseReader out = new PhaseReader(this.fields, this.names, this.ruleReader, this.pictures, this.keep);
+		PhaseReader out = new PhaseReader(this.fields, this.names, this.ruleReader, this.pictures, this.keep, this.anyShown);
 		out.tick.putAll(this.tick);
-		out.frame = this.frame;
+		out.shown.putAll(this.shown);
 		out.touch = this.touch;
 		out.react = this.react;
 		out.look = this.look;
@@ -76,9 +91,12 @@ final class PhaseReader {
 		return this;
 	}
 
+	/** 단계를 모두 읽은 뒤에 부른다 */
 	Phase build(String name) {
 		List<Assign> all = new ArrayList<>(this.tick.values());
-		all.add(new Assign(Var.FRAME.ordinal(), this.frame, true));
+		for (Var var : this.anyShown) {
+			all.add(new Assign(var.ordinal(), this.shown.getOrDefault(var, new Expr.Num(var.start())), true));
+		}
 		return new Phase(name, all, this.touch, this.react, this.look, this.rules);
 	}
 
@@ -103,12 +121,53 @@ final class PhaseReader {
 
 	private void look(String path, JsonObject block) {
 		this.fields.onlyKeys(block, path, LOOK_KEYS);
+		Look under = this.look;
 		this.look = new Look(
-				this.fields.word(block, path, "layer", this.look.layer(), List.of(Look.Layer.OPAQUE, Look.Layer.TRANSLUCENT, Look.Layer.ADD)),
-				this.fields.flag(block, path, "see_through", this.look.seeThrough()),
-				block.has("light") ? light(path + ".light", block.get("light")) : this.look.light());
+				this.fields.word(block, path, "shape", under.shape(), List.of(Shape.values())),
+				this.fields.word(block, path, "facing", under.facing(), List.of(Facing.values())),
+				this.fields.whole(block, path, "planes", 1, Look.MAX_PLANES, under.planes()),
+				this.fields.flag(block, path, "double_sided", under.doubleSided()),
+				new Tail(this.fields.whole(block, path, "tail", 2, Look.MAX_TAIL, under.tail().ticks()),
+						this.fields.amount(block, path, "tail_width", under.tail().width()),
+						this.fields.amount(block, path, "tail_alpha", under.tail().alpha())),
+				block.has("item") ? SpecBook.fullName(this.fields.text(block, path, "item")) : under.item(),
+				this.fields.word(block, path, "layer", under.layer(), List.of(Layer.OPAQUE, Layer.TRANSLUCENT, Layer.ADD)),
+				this.fields.flag(block, path, "see_through", under.seeThrough()),
+				this.fields.amount(block, path, "soft", under.soft()),
+				block.has("light") ? light(path + ".light", block.get("light")) : under.light());
+		together(path);
+
+		for (Var var : List.of(Var.WIDTH, Var.HEIGHT, Var.STRETCH)) {
+			if (block.has(var.word())) {
+				show(var, this.fields.expr(path + "." + var.word(), block.get(var.word())));
+			}
+		}
+		if (block.has("pivot")) {
+			List<Expr> pivot = this.fields.exprs(path + ".pivot", block.get("pivot"), 2);
+			show(Var.PIVOT_X, pivot.get(0));
+			show(Var.PIVOT_Y, pivot.get(1));
+		}
 		if (block.has("frame")) {
-			this.frame = frame(path + ".frame", block.get("frame"));
+			show(Var.FRAME, frame(path + ".frame", block.get("frame")));
+		}
+	}
+
+	private void show(Var var, Expr value) {
+		this.shown.put(var, value);
+		this.anyShown.add(var);
+	}
+
+	/** 함께 쓰면 뜻이 없는 칸 — 이어받거나 바탕에서 온 것까지 합쳐서 본다 */
+	private void together(String path) {
+		if (this.look.shape() == Shape.ITEM) {
+			if (this.look.item().isEmpty()) {
+				this.fields.wrong(path + ".item", "shape 가 item 이면 모델 이름을 적어야 한다");
+			}
+			if (this.look.layer() != Layer.BY_PICTURE || this.look.seeThrough() || this.look.soft() > 0) {
+				this.fields.wrong(path, "shape 가 item 이면 layer · see_through · soft 를 못 쓴다 - 모델은 게임이 아이템처럼 그린다");
+			}
+		} else if (this.look.soft() > 0 && (this.look.seeThrough() || this.look.layer() == Layer.OPAQUE)) {
+			this.fields.wrong(path + ".soft", "see_through 나 layer opaque 와 함께 못 쓴다 - 끄려면 soft 를 0 으로 적는다");
 		}
 	}
 

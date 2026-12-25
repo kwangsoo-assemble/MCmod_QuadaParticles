@@ -22,6 +22,7 @@ public final class SimParticle {
 	private final Program program;
 	private final double[] v;
 	private final double[] before = new double[Var.DRAWN];
+	private final Trace trace;
 	private boolean lifetimeGiven;
 	private boolean gravityGiven;
 	private double scaleGiven = 1;
@@ -36,6 +37,7 @@ public final class SimParticle {
 		this.program = program;
 		this.phase = program.first();
 		this.v = program.start().clone();
+		this.trace = new Trace(program.tail());
 		set(Var.X, x);
 		set(Var.Y, y);
 		set(Var.Z, z);
@@ -71,6 +73,27 @@ public final class SimParticle {
 	/** 지금 단계의 모습 */
 	public Look look() {
 		return now().look();
+	}
+
+	/** 지나온 길 */
+	public Trace trace() {
+		return this.trace;
+	}
+
+	/** 지금 자리에서 가장 먼 꼬리까지 */
+	public double spread() {
+		return this.trace.spread(get(Var.X), get(Var.Y), get(Var.Z));
+	}
+
+	/**
+	 * 마지막으로 닿은 면 — 아직이면 바닥으로 친다.
+	 *
+	 * @param normal 면이 향하는 쪽으로 채운다
+	 * @return 파티클의 자리에서 면까지의 거리
+	 */
+	public double surface(double[] normal) {
+		System.arraycopy(this.motion.normal(), 0, normal, 0, 3);
+		return this.motion.gap();
 	}
 
 	/** 부른 쪽이 준 수명 — 파일의 birth 를 이긴다 */
@@ -135,6 +158,7 @@ public final class SimParticle {
 		// 첫 틱이 오기 전에 한 번 그려진다 — 그때의 모습
 		run(now().tick(), true);
 		remember();
+		this.trace.start(get(Var.X), get(Var.Y), get(Var.Z), get(Var.XD), get(Var.YD), get(Var.ZD));
 	}
 
 	public void tick(SimWorld world, Out out, boolean collides) {
@@ -161,6 +185,8 @@ public final class SimParticle {
 		Forces.push(this.v, this.rng, now.react(), world);
 		this.motion.fit(this.rng, this.scaleGiven, now.touch(), world, collides);
 		this.motion.step(this.rng, now.touch(), world, collides);
+		this.trace.move(this.before[Var.X.ordinal()], this.before[Var.Y.ordinal()], this.before[Var.Z.ordinal()],
+				get(Var.X), get(Var.Y), get(Var.Z));
 		this.nextPhase = this.rules.run(now.rules(), this.motion.normal(), out);
 		this.dead = this.motion.ended() || this.rules.removed();
 	}

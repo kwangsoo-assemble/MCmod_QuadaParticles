@@ -93,13 +93,16 @@ final class SpecReader {
 		written.keySet().forEach(phase -> numbers.put(phase, numbers.size() + 1));
 		RuleReader rules = new RuleReader(this.fields, this.names, numbers);
 		PhaseReader base = new PhaseReader(this.fields, this.names, rules, textures.size(), keep).read(ROOT, quada);
-		List<Phase> phases = new ArrayList<>(List.of(base.build("")));
+		Map<String, PhaseReader> readers = new LinkedHashMap<>();
+		readers.put("", base);
 		written.forEach((phase, value) -> {
 			String path = ROOT + ".phases." + phase;
 			JsonObject block = this.fields.object(path, value);
 			this.fields.onlyKeys(block, path, PhaseReader.KEYS);
-			phases.add(base.copy().read(path, block).build(phase));
+			readers.put(phase, base.copy().read(path, block));
 		});
+		List<Phase> phases = new ArrayList<>();
+		readers.forEach((phase, reader) -> phases.add(reader.build(phase)));
 		int first = first(quada, numbers);
 		int priority = quada.has("priority")
 				? this.fields.whole(ROOT + ".priority", quada.get("priority"), 0, ParticleSpec.MAX_PRIORITY, DEFAULT_PRIORITY) : DEFAULT_PRIORITY;
@@ -108,20 +111,21 @@ final class SpecReader {
 			throw new SpecException(this.fields.problems());
 		}
 		return new ParticleSpec(this.name, textures, priority,
-				new Program(start(varValues), vars, keep, birth, body, phases, first, rules.timers(), around(phases)));
+				new Program(start(varValues), vars, keep, birth, body, phases, first, rules.timers(), tail(phases), around(phases)));
 	}
 
 	private double[] start(Map<Integer, Double> varValues) {
 		double[] start = new double[this.names.count()];
-		start[Var.SIZE.ordinal()] = 0.1;
-		start[Var.R.ordinal()] = 1;
-		start[Var.G.ordinal()] = 1;
-		start[Var.B.ordinal()] = 1;
-		start[Var.ALPHA.ordinal()] = 1;
-		start[Var.FRICTION.ordinal()] = 0.98;
-		start[Var.LIFETIME.ordinal()] = 40;
+		for (Var var : Var.values()) {
+			start[var.ordinal()] = var.start();
+		}
 		varValues.forEach((slot, value) -> start[slot] = value);
 		return start;
+	}
+
+	private static int tail(List<Phase> phases) {
+		return phases.stream().map(Phase::look).filter(look -> look.shape() == Look.Shape.RIBBON)
+				.mapToInt(look -> look.tail().ticks()).max().orElse(0);
 	}
 
 	private Set<Var> around(List<Phase> phases) {

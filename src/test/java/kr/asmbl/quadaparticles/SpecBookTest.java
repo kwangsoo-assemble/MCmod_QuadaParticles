@@ -48,7 +48,11 @@ class SpecBookTest {
 	@Test
 	void readsLook() {
 		assertEquals(Look.DEFAULT, look(read(file(""))));
-		assertEquals(new Look(Look.Layer.ADD, true, 15), look(read(file("\"look\":{\"layer\":\"add\",\"see_through\":true,\"light\":15}"))));
+		assertEquals(new Look(Look.Shape.RIBBON, Look.Facing.SURFACE, 1, true, new Look.Tail(20, 1, 0.5), "", Look.Layer.ADD, true, 0, 15),
+				look(read(file("\"look\":{\"shape\":\"ribbon\",\"facing\":\"surface\",\"double_sided\":true,\"tail\":20,\"tail_width\":1,\"tail_alpha\":0.5,"
+						+ "\"layer\":\"add\",\"see_through\":true,\"light\":15}"))));
+		Look item = look(read(file("\"look\":{\"shape\":\"item\",\"item\":\"gold_nugget\"}")));
+		assertEquals("minecraft:gold_nugget", item.item());
 		assertEquals(Look.DEFAULT, look(read(file("\"look\":{\"light\":\"world\"}"))));
 	}
 
@@ -87,7 +91,8 @@ class SpecBookTest {
 		ParticleSpec leaf = book.specs().get("test:leaf");
 		assertEquals(List.of("test:b"), leaf.textures());
 		assertEquals(List.of("test:a"), book.specs().get("test:mid").textures());
-		assertEquals(new Look(Look.Layer.ADD, false, 7), look(leaf));
+		assertEquals(Look.Layer.ADD, look(leaf).layer());
+		assertEquals(7, look(leaf).light());
 		assertEquals(2, leaf.program().birth().size());
 		assertEquals(2, leaf.program().start()[leaf.program().vars().get("heat")]);
 	}
@@ -117,6 +122,17 @@ class SpecBookTest {
 		fails(file("\"rules\":[{\"do\":[{\"emit\":{\"from\":{\"cube\":1},\"inherit\":[\"size\"],\"toward\":[1,2]}}]}]"),
 				"quada.rules[0].do[0].emit.from", "quada.rules[0].do[0].emit.toward", "quada.rules[0].do[0].emit.inherit", "quada.rules[0].do[0].emit.particle");
 		fails(file("\"phases\":{\"a\":{\"tick\":{\"sise\":1},\"birth\":{}}}"), "quada.phases.a.birth", "quada.phases.a.tick.sise");
+	}
+
+	@Test
+	void refusesLooksThatCannotGoTogether() {
+		fails(file("\"look\":{\"shape\":\"item\"}"), "quada.look.item: shape 가 item 이면");
+		fails(file("\"look\":{\"shape\":\"item\",\"item\":\"stone\",\"layer\":\"add\"}"), "quada.look: shape 가 item 이면");
+		fails(file("\"look\":{\"soft\":0.5,\"see_through\":true}"), "quada.look.soft: see_through");
+		fails(file("\"look\":{\"soft\":0.5},\"phases\":{\"a\":{\"look\":{\"layer\":\"opaque\"}}}"), "quada.phases.a.look.soft");
+		fails(file("\"look\":{\"planes\":5,\"tail\":1,\"soft\":-1,\"pivot\":0}"), "quada.look.planes", "quada.look.tail", "quada.look.soft", "quada.look.pivot");
+		// 비율은 look 으로만 적는다 · 이름은 수식에서 못 부른다
+		fails(file("\"tick\":{\"width\":2,\"size\":\"stretch\"}"), "quada.tick.width", "quada.tick.size: 모르는 이름 stretch");
 	}
 
 	@Test

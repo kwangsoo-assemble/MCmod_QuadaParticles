@@ -63,6 +63,13 @@ final class Motion {
 		return this.normal;
 	}
 
+	/** 파티클의 자리에서 그 면까지 — 상자가 면에 딱 닿아 있다고 친다 */
+	double gap() {
+		double up = this.normal[1];
+		double upright = this.body.center() ? this.height / 2 : up > 0 ? 0 : this.height;
+		return number(up == 0 ? this.width / 2 : upright, 0);
+	}
+
 	/** 닿아서 사라지나 */
 	boolean ended() {
 		return this.ended;

@@ -20,10 +20,11 @@ import kr.asmbl.quadaparticles.core.expr.Expr;
  * @param phases 첫째는 바탕이다
  * @param first  처음 단계의 번호
  * @param timers 쉬는 규칙의 수
+ * @param tail   리본이 잇는 가장 긴 꼬리(틱) · 리본이 없으면 0
  * @param around 수식이 쓰는 둘레 값 — 안 쓰면 월드에 묻지 않는다
  */
 public record Program(double[] start, Map<String, Integer> vars, List<Assign> keep, List<Assign> birth, Body body,
-		List<Phase> phases, int first, int timers, Set<Var> around) {
+		List<Phase> phases, int first, int timers, int tail, Set<Var> around) {
 	/** @param look 모습 칸인가 — 첫 그림을 만들 때 이것만 미리 셈한다 */
 	public record Assign(int slot, Expr value, boolean look) {
 	}

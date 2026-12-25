@@ -100,6 +100,23 @@ final class Fields {
 		return otherwise;
 	}
 
+	int whole(JsonObject block, String path, String key, int low, int high, int otherwise) {
+		return block.has(key) ? whole(path + "." + key, block.get(key), low, high, otherwise) : otherwise;
+	}
+
+	/** 0 이상의 숫자 */
+	double amount(JsonObject block, String path, String key, double otherwise) {
+		JsonElement value = block.get(key);
+		if (value == null) {
+			return otherwise;
+		}
+		if (isNumber(value) && value.getAsDouble() >= 0) {
+			return value.getAsDouble();
+		}
+		wrong(path + "." + key, "0 이상의 숫자여야 한다", value);
+		return otherwise;
+	}
+
 	boolean flag(JsonObject block, String path, String key, boolean otherwise) {
 		JsonElement value = block.get(key);
 		if (value == null) {

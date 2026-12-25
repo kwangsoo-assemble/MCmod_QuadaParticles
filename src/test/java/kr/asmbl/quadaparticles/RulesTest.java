@@ -76,7 +76,8 @@ class RulesTest {
 		assertEquals(2, p.phase());
 		assertEquals(10, p.get(Var.SIZE));
 		assertEquals(2, p.get(Var.ROLL));
-		assertEquals(new Look(Look.Layer.ADD, false, 15), p.look());
+		assertEquals(Look.Layer.ADD, p.look().layer());
+		assertEquals(15, p.look().light());
 		this.world.ticks(p, 1);
 		assertEquals(20, p.get(Var.SIZE));
 	}

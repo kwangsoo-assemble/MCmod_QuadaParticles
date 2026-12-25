@@ -8,6 +8,7 @@ package kr.asmbl.quadaparticles;
 import kr.asmbl.quadaparticles.addon.figura.SharedAir;
 import kr.asmbl.quadaparticles.addon.iris.IrisHandover;
 import kr.asmbl.quadaparticles.mc.draw.QuadaLayers;
+import kr.asmbl.quadaparticles.mc.draw.SoftRenderer;
 import kr.asmbl.quadaparticles.mc.part.QuadaGroup;
 import kr.asmbl.quadaparticles.mc.reg.PackParticleListener;
 import kr.asmbl.quadaparticles.mc.stats.Census;
@@ -31,6 +32,7 @@ public final class QuadaParticles implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ParticleGroupRegistry.register(QuadaGroup.TYPE, QuadaGroup::new);
+		SoftRenderer.register();
 		IrisHandover.run(QuadaLayers.worldPipelines());
 		SharedAir.connect();
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registries) -> StatsCommand.register(dispatcher));

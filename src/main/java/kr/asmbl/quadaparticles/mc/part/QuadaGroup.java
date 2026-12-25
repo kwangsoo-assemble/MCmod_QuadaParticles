@@ -7,6 +7,7 @@ package kr.asmbl.quadaparticles.mc.part;
 
 import java.util.Objects;
 import kr.asmbl.quadaparticles.core.sim.Limits;
+import kr.asmbl.quadaparticles.mc.draw.Drawn;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.Particle;
@@ -15,7 +16,6 @@ import net.minecraft.client.particle.ParticleGroup;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.state.level.ParticleGroupRenderState;
-import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 
 /**
  * 우리 파티클만 담는 묶음. 월드가 바뀌면 게임이 새로 만든다.
@@ -24,7 +24,7 @@ import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 public final class QuadaGroup extends ParticleGroup<QuadaParticle> {
 	public static final ParticleRenderType TYPE = new ParticleRenderType("quadaparticles:quads", "QP");
 
-	private final QuadParticleRenderState state = new QuadParticleRenderState();
+	private final Drawn drawn = new Drawn();
 	private final LevelWorld world = new LevelWorld(Objects.requireNonNull(Minecraft.getInstance().level));
 
 	public QuadaGroup(ParticleEngine engine) {
@@ -52,11 +52,12 @@ public final class QuadaGroup extends ParticleGroup<QuadaParticle> {
 
 	@Override
 	public ParticleGroupRenderState extractRenderState(Frustum frustum, Camera camera, float partialTick) {
+		this.drawn.look(camera);
 		for (QuadaParticle particle : this.particles) {
 			if (particle.isIn(frustum)) {
-				particle.extract(this.state, camera, partialTick);
+				particle.draw(this.drawn, partialTick);
 			}
 		}
-		return this.state;
+		return this.drawn;
 	}
 }

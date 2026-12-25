@@ -18,12 +18,19 @@ import net.irisshaders.iris.api.v0.IrisProgram;
  * Iris 클래스는 이 파일에만 둔다 — Iris 가 없으면 {@link Api} 를 열지 않는다.
  */
 public final class IrisHandover {
+	private static final boolean HAS_IRIS = FabricLoader.getInstance().isModLoaded("iris");
+
 	private IrisHandover() {
+	}
+
+	/** 지금 셰이더팩으로 그리나 */
+	public static boolean packInUse() {
+		return HAS_IRIS && Api.packInUse();
 	}
 
 	/** 켤 때 한 번만 — 같은 것을 두 번 맡기면 Iris 가 예외를 낸다 */
 	public static void run(List<RenderPipeline> pipelines) {
-		if (!FabricLoader.getInstance().isModLoaded("iris")) {
+		if (!HAS_IRIS) {
 			return;
 		}
 		for (RenderPipeline pipeline : pipelines) {
@@ -36,6 +43,10 @@ public final class IrisHandover {
 	}
 
 	private static final class Api {
+		static boolean packInUse() {
+			return IrisApi.getInstance().isShaderPackInUse();
+		}
+
 		static void assign(RenderPipeline pipeline) {
 			IrisApi.getInstance().assignPipeline(pipeline, IrisProgram.PARTICLES_TRANSLUCENT);
 		}
