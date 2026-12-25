@@ -29,6 +29,10 @@ Minecraft 26.4.1 클라 전용 Fabric 모드 QuadaParticles(mod id `quadaparticl
 - **마인크래프트에 닿는 것은 `SimWorld`(묻기) · `Out`(내보내기) 두 창구로만** — `LevelWorld` 와 시뮬의 `BoxWorld` 가 같은 창구를 채운다
 - **서버가 정하는 것(바람 · 힘 지점 · 켜 둔 뿌리개 · 지우기)의 이름은 CH 와의 약속이다** — 전역 상태 `quadaParticles`(`addon/figura/SharedState` 가 읽어 `mc/part/Shared` 로 넘긴다) · 하네스 `custom_particle.ms` 와 같이 고친다
 - **`/ptc` 는 아바타 템플릿이 대신 뿌린다** — 그래서 템플릿이 `quadaParticles:release` 로 놓아 준다. `clear` 가 «누가 불렀나» 를 보는 규칙을 바꾸면 템플릿 `customParticles.lua` 도 같이 본다
+- **파티클 묶음은 `for` 로만 훑는다** — AsyncParticles 가 통을 바꿔 끼우고, 그 통의 `stream()` 은 빈 칸까지 내서 게임이 꺼진다
+- **저절로 나오기는 클라 틱에서 따로 뽑는다(`mc/auto`)** — 바닐라 블록 뽑기에 얹으면 다른 스레드에서 돈다. 이름을 잇는 `Sources` 는 월드 · 태그 · 팩이 바뀌면 새로 만든다
+- **서로 밀기(`Crowd`)는 틱 앞에 모두의 자리를 떠 놓고 셈한다** — 훑는 차례가 화면마다 달라도 같은 모습이 되게. 밀림은 자리에만 주고 속도로 남기지 않는다(남기면 몇 칸씩 날아간다)
+- **팩의 JSON 은 `mc/reg/PackFiles` 로 읽는다** — 어느 팩의 어느 파일이 틀렸는지 알리는 꼴이 하나다
 - **떠 있는 것을 한꺼번에 지우는 일은 `Sweep` 하나로 한다** — 갓 태어나 아직 묶음 밖에 있는 것까지 지우려고 두 틱을 쥐고 있는다
 - **새 칸은 `SpecReader` 의 «아는 칸» 과 `docs/` 에 같이 넣는다** — 모르는 칸은 오류로 알린다
 - **등록부를 연 뒤에는 `finally` 로 닫는다** · `freeze()` 를 다시 부르지 않는다(태그가 묶여 있어 예외)

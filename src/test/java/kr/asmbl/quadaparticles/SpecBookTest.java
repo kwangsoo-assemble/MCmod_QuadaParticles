@@ -112,7 +112,7 @@ class SpecBookTest {
 	@Test
 	void namesTheWrongFieldInsideRulesAndPhases() {
 		fails(file("\"touch\":{\"block\":\"jump\",\"entity\":\"stick\",\"wet\":1}"), "quada.touch.wet", "quada.touch.block", "quada.touch.entity");
-		fails(file("\"body\":{\"center\":1},\"react\":{\"apart\":1},\"priority\":4"), "quada.body.center", "quada.react.apart", "quada.priority");
+		fails(file("\"body\":{\"center\":1},\"react\":{\"magnet\":1},\"priority\":4"), "quada.body.center", "quada.react.magnet", "quada.priority");
 		fails(file("\"rules\":{}"), "quada.rules:");
 		fails(file("\"rules\":[{\"when\":\"agee\"}]"), "quada.rules[0].when: 모르는 이름 agee", "quada.rules[0].do");
 		fails(file("\"rules\":[{\"once\":true,\"every\":3,\"do\":[\"remove\"]}]"), "quada.rules[0]: once");

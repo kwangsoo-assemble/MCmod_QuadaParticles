@@ -37,7 +37,7 @@ public final class Upkeep {
 	}
 
 	/** 이번 틱에 파티클이 도나 — 일시정지나 /tick freeze 면 안 돈다 */
-	private static boolean runs(Minecraft client) {
+	public static boolean runs(Minecraft client) {
 		return !client.isPaused() && (client.level == null || client.level.tickRateManager().runsNormally());
 	}
 }

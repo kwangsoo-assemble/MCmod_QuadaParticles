@@ -315,6 +315,10 @@ public final class QuadaParticle extends SingleQuadParticle {
 		return this.kind;
 	}
 
+	SimParticle sim() {
+		return this.sim;
+	}
+
 	/** 지금까지 태어난 파티클의 수 — 다음에 태어날 것의 {@link #number} 다 */
 	static long countBorn() {
 		return BORN.get();

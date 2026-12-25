@@ -86,7 +86,7 @@ public final class QuadaKind {
 	}
 
 	/** @param name «이름공간:이름» · 바닐라 것은 뒤에 {…} 를 붙일 수 있다 */
-	static ParticleOptions parse(String name, ClientLevel level) throws CommandSyntaxException {
+	public static ParticleOptions parse(String name, ClientLevel level) throws CommandSyntaxException {
 		return ParticleArgument.INSTANCE.parse(new StringReader(name), new ParseContext.Simple(
 				PermissionSet.NO_PERMISSIONS, level.registryAccess(), level.enabledFeatures(), ValidationWrapper.Provider.LAZY));
 	}

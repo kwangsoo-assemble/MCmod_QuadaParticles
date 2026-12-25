@@ -27,7 +27,7 @@ import kr.asmbl.quadaparticles.core.spec.Touch.Water;
 final class PhaseReader {
 	static final Set<String> KEYS = Set.of("tick", "touch", "react", "look", "rules");
 	private static final Set<String> TOUCH_KEYS = Set.of("block", "strength", "ground_friction", "entity", "water");
-	private static final Set<String> REACT_KEYS = Set.of("wind", "force", "scatter");
+	private static final Set<String> REACT_KEYS = Set.of("wind", "force", "scatter", "apart");
 	private static final Set<String> LOOK_KEYS = Set.of("shape", "facing", "width", "height", "pivot", "stretch", "planes", "double_sided",
 			"tail", "tail_width", "tail_alpha", "item", "layer", "see_through", "soft", "light", "frame");
 
@@ -116,7 +116,8 @@ final class PhaseReader {
 		this.react = new React(
 				this.fields.expr(block, path, "wind", this.react.wind()),
 				this.fields.expr(block, path, "force", this.react.force()),
-				this.fields.expr(block, path, "scatter", this.react.scatter()));
+				this.fields.expr(block, path, "scatter", this.react.scatter()),
+				this.fields.expr(block, path, "apart", this.react.apart()));
 	}
 
 	private void look(String path, JsonObject block) {

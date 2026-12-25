@@ -38,15 +38,24 @@ public final class Census {
 
 	/** 한 파티클의 한 틱을 하고, 세는 중이면 걸린 시간을 적는다 */
 	public static void count(String name, Runnable tick) {
+		run(name, 1, tick);
+	}
+
+	/** 파티클이 아닌 일 하나 — 걸린 시간만 적는다 */
+	public static void time(String name, Runnable work) {
+		run(name, 0, work);
+	}
+
+	private static void run(String name, int particles, Runnable work) {
 		Census census = running;
 		if (census == null) {
-			tick.run();
+			work.run();
 			return;
 		}
 		long before = System.nanoTime();
-		tick.run();
+		work.run();
 		long[] sum = census.found.computeIfAbsent(name, key -> new long[2]);
-		sum[0]++;
+		sum[0] += particles;
 		sum[1] += System.nanoTime() - before;
 	}
 

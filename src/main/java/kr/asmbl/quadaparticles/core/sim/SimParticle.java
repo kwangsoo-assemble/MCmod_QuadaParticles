@@ -19,6 +19,9 @@ import kr.asmbl.quadaparticles.core.spec.Var;
  * <p>차례(중력 → 이동 → 마찰)와 수명은 바닐라와 같다 — 같은 숫자를 넣으면 같게 난다.
  */
 public final class SimParticle {
+	/** 하나가 너무 넓으면 온 월드를 견주게 된다 */
+	private static final double MAX_APART = 4;
+
 	private final Program program;
 	private final double[] v;
 	private final double[] before = new double[Var.DRAWN];
@@ -34,6 +37,11 @@ public final class SimParticle {
 	private boolean dead;
 	private Shift shift = Shift.NONE;
 	private Shift shiftBefore = Shift.NONE;
+	private long seed;
+	private double apart;
+	/** 이번 틱에 다른 파티클에 밀린 만큼 */
+	private double[] push = Motion.NO_PUSH;
+	private double[] brake = Motion.NO_PUSH;
 
 	public SimParticle(Program program, double x, double y, double z, double xd, double yd, double zd) {
 		this.program = program;
@@ -154,6 +162,7 @@ public final class SimParticle {
 
 	/** @param collides 블록 · 물 · 엔티티에 닿나 */
 	public void birth(long seed, SimWorld world, boolean collides) {
+		this.seed = seed;
 		this.rng = new Rng(seed);
 		this.motion = new Motion(this.v, this.program.body(), (int) seed);
 		this.rules = new Rules(this.v, this.rng, seed, this.program.timers());
@@ -171,6 +180,7 @@ public final class SimParticle {
 			set(Var.LIFETIME, Math.max(1, Math.rint(get(Var.LIFETIME))));
 		}
 		this.motion.fit(this.rng, this.scaleGiven, now().touch(), here, collides);
+		this.apart = room();
 		// 첫 틱이 오기 전에 한 번 그려진다 — 그때의 모습
 		run(now().tick(), true);
 		remember();
@@ -202,8 +212,14 @@ public final class SimParticle {
 		run(now.tick(), false);
 
 		Forces.push(this.v, this.rng, now.react(), here);
+		for (int axis = 0; axis < 3; axis++) {
+			this.v[Var.XD.ordinal() + axis] += this.brake[axis];
+		}
 		this.motion.fit(this.rng, this.scaleGiven, now.touch(), here, collides);
-		this.motion.step(this.rng, now.touch(), here, collides);
+		this.motion.step(this.rng, now.touch(), here, collides, this.push);
+		this.push = Motion.NO_PUSH;
+		this.brake = Motion.NO_PUSH;
+		this.apart = room();
 		this.trace.move(this.before[Var.X.ordinal()] + this.shiftBefore.x(), this.before[Var.Y.ordinal()] + this.shiftBefore.y(),
 				this.before[Var.Z.ordinal()] + this.shiftBefore.z(),
 				get(Var.X) + this.shift.x(), get(Var.Y) + this.shift.y(), get(Var.Z) + this.shift.z());
@@ -212,6 +228,43 @@ public final class SimParticle {
 		}
 		this.nextPhase = this.rules.run(now.rules(), this.motion.normal(), this.shift.from(out));
 		this.dead = this.motion.ended() || this.rules.removed();
+	}
+
+	// ── 서로 밀기 ──
+
+	/** 이보다 가까우면 민다 · 0 이면 끼지 않는다 */
+	double apart() {
+		return this.dead ? 0 : this.apart;
+	}
+
+	long seed() {
+		return this.seed;
+	}
+
+	/**
+	 * 월드 자리와 빠르기를 적어 준다.
+	 *
+	 * @return 수가 아닌 것이 섞였으면 false
+	 */
+	boolean whereabouts(double[] at, double[] speed) {
+		at[0] = get(Var.X) + this.shift.x();
+		at[1] = get(Var.Y) + this.shift.y();
+		at[2] = get(Var.Z) + this.shift.z();
+		speed[0] = get(Var.XD);
+		speed[1] = get(Var.YD);
+		speed[2] = get(Var.ZD);
+		return Double.isFinite(at[0] + at[1] + at[2] + speed[0] + speed[1] + speed[2]);
+	}
+
+	/** 다음 틱에 비켜날 만큼과 속도에 더할 만큼 */
+	void press(double[] push, double[] brake) {
+		this.push = push;
+		this.brake = brake;
+	}
+
+	private double room() {
+		double room = now().react().apart().eval(this.v, this.rng);
+		return room > 0 ? Math.min(room, MAX_APART) : 0;
 	}
 
 	private Phase now() {

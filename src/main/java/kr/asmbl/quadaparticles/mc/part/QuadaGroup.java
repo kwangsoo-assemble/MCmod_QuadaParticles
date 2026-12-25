@@ -6,8 +6,10 @@
 package kr.asmbl.quadaparticles.mc.part;
 
 import java.util.Objects;
+import kr.asmbl.quadaparticles.core.sim.Crowd;
 import kr.asmbl.quadaparticles.core.sim.Limits;
 import kr.asmbl.quadaparticles.mc.draw.Drawn;
+import kr.asmbl.quadaparticles.mc.stats.Census;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.Particle;
@@ -20,16 +22,26 @@ import net.minecraft.client.renderer.state.level.ParticleGroupRenderState;
 /**
  * 우리 파티클만 담는 묶음. 월드가 바뀌면 게임이 새로 만든다.
  * QuadParticleGroup 을 물려받지 않는다 — AsyncParticles 가 그 갈래를 다른 스레드에서 돌린다.
+ * particles 는 for 로만 훑는다 — AsyncParticles 가 바꿔 끼운 통의 stream 은 끝을 모른다.
  */
 public final class QuadaGroup extends ParticleGroup<QuadaParticle> {
 	public static final ParticleRenderType TYPE = new ParticleRenderType("quadaparticles:quads", "QP");
 
+	private static int alive;
+
 	private final Drawn drawn = new Drawn();
+	private final Crowd crowd = new Crowd();
 	private final LevelWorld world = new LevelWorld(Objects.requireNonNull(Minecraft.getInstance().level));
 
 	public QuadaGroup(ParticleEngine engine) {
 		super(engine);
 		this.world.nextTick();
+		alive = 0;
+	}
+
+	/** 지난 틱에 떠 있던 우리 파티클의 수 */
+	public static int alive() {
+		return alive;
 	}
 
 	@Override
@@ -48,9 +60,20 @@ public final class QuadaGroup extends ParticleGroup<QuadaParticle> {
 	public void tickParticles() {
 		this.world.nextTick();
 		if (!Sweep.isIdle()) {
-			this.particles.stream().filter(Sweep::takes).forEach(QuadaParticle::remove);
+			for (QuadaParticle particle : this.particles) {
+				if (Sweep.takes(particle)) {
+					particle.remove();
+				}
+			}
 		}
+		Census.time("서로 밀기", () -> {
+			for (QuadaParticle particle : this.particles) {
+				this.crowd.join(particle.sim());
+			}
+			this.crowd.meet();
+		});
 		super.tickParticles();
+		alive = this.size();
 	}
 
 	@Override

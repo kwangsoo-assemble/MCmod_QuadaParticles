@@ -21,10 +21,12 @@ import kr.asmbl.quadaparticles.core.shape.Eye;
 import kr.asmbl.quadaparticles.core.shape.Shaper;
 import kr.asmbl.quadaparticles.core.sim.Air;
 import kr.asmbl.quadaparticles.core.sim.Child;
+import kr.asmbl.quadaparticles.core.sim.Crowd;
 import kr.asmbl.quadaparticles.core.sim.Limits;
 import kr.asmbl.quadaparticles.core.sim.Out;
 import kr.asmbl.quadaparticles.core.sim.Passer;
 import kr.asmbl.quadaparticles.core.sim.SimParticle;
+import kr.asmbl.quadaparticles.core.spec.AutoBook;
 import kr.asmbl.quadaparticles.core.spec.Look;
 import kr.asmbl.quadaparticles.core.spec.ParticleSpec;
 import kr.asmbl.quadaparticles.core.spec.SpecBook;
@@ -47,6 +49,7 @@ public final class SimDump {
 	private List<Living> alive = new ArrayList<>();
 	private final List<Living> newborn = new ArrayList<>();
 	private final Shaper shaper = new Shaper();
+	private final Crowd crowd = new Crowd();
 	private int tick;
 	private int children;
 
@@ -59,9 +62,11 @@ public final class SimDump {
 	 * @param files 이름 → 파티클 파일의 글 · 이어받는 파일까지
 	 * @param water 없으면 null — air 도 같다
 	 * @param view  네모까지 받으려면 — 안 주면 null
+	 * @param autos 이름 → 저절로 나오기 파일의 글 · 읽어 보기만 한다
 	 */
 	private record Request(Map<String, String> files, String name, int ticks, List<double[]> boxes, double[] eye, double light,
-			BoxWorld.@Nullable Water water, @Nullable Air air, List<Walker> walkers, List<Spawn> spawns, @Nullable View view) {
+			BoxWorld.@Nullable Water water, @Nullable Air air, List<Walker> walkers, List<Spawn> spawns, @Nullable View view,
+			@Nullable Map<String, String> autos) {
 	}
 
 	/** 나란히 보는 카메라 — every 틱마다 네모를 적는다. 방향 셋은 {@link Eye} 와 같다 */
@@ -93,9 +98,13 @@ public final class SimDump {
 	/**
 	 * @param problems 틀린 파일의 이름 → 틀린 곳. 부른 파일이 틀렸으면 나머지는 비어 있다
 	 * @param doubts   읽히기는 했지만 게임에서 어긋날 곳
+	 * @param autos    저절로 나오기 파일의 problems · doubts
 	 */
 	private record Answer(Map<String, List<String>> problems, Map<String, List<String>> doubts, Map<String, Kind> kinds,
-			List<String> columns, List<Track> tracks, List<Event> events) {
+			List<String> columns, List<Track> tracks, List<Event> events, Checked autos) {
+	}
+
+	private record Checked(Map<String, List<String>> problems, Map<String, List<String>> doubts) {
 	}
 
 	/** @param looks 단계마다의 모습 */
@@ -142,7 +151,18 @@ public final class SimDump {
 					spec.program().phases().stream().map(phase -> Shown.of(phase.look())).toList()));
 		}
 		List<String> columns = Stream.concat(Arrays.stream(Var.values()).map(Var::word), Stream.of("phase")).toList();
-		return new Answer(book.problems(), book.doubts(), kinds, columns, dump.tracks, dump.events);
+		return new Answer(book.problems(), book.doubts(), kinds, columns, dump.tracks, dump.events,
+				request.autos() == null ? null : check(AutoBook.read(request.autos()), book.specs()));
+	}
+
+	private static Checked check(AutoBook book, Map<String, ParticleSpec> specs) {
+		Map<String, List<String>> doubts = new TreeMap<>();
+		book.rules().forEach((name, rule) -> {
+			if (!specs.containsKey(rule.particle()) && !rule.particle().startsWith("minecraft:")) {
+				doubts.put(name, List.of("잘 읽힌 파일이 없는 파티클이다 - " + rule.particle()));
+			}
+		});
+		return new Checked(book.problems(), doubts);
 	}
 
 	private void run() {
@@ -158,6 +178,8 @@ public final class SimDump {
 			}
 			this.tick++;
 			this.children = 0;
+			this.alive.forEach(each -> this.crowd.join(each.particle));
+			this.crowd.meet();
 			BoxWorld world = world();
 			this.alive.forEach(each -> each.particle.tick(world, each, each.collides));
 			this.alive = new ArrayList<>(this.alive.stream().filter(each -> !each.particle.isDead()).toList());

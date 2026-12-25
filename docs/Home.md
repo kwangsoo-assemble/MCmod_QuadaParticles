@@ -31,7 +31,7 @@ Take the file out of the pack and reload to get the vanilla particle back.
 | `tick` | Values worked out again every tick |
 | `body` | Size of the box that touches things |
 | `touch` | What happens when it touches blocks, bodies or water |
-| `react` | How much wind and other pushes move it |
+| `react` | How much wind, other particles and other pushes move it |
 | `look` | How the particle is drawn |
 | `rules` | When something happens, do something |
 | `phases` `start` | Named stages of its life, and the one to begin in |
@@ -116,7 +116,7 @@ Each tick runs in the same order as a vanilla particle: `tick` formulas, pushes,
 ```json
 "body": { "width": 0.06, "height": 0.06 },
 "touch": { "block": "bounce", "strength": 0.45, "ground_friction": 0.7 },
-"react": { "wind": 0.5, "scatter": 1 }
+"react": { "wind": 0.5, "scatter": 1, "apart": 0.2 }
 ```
 
 | Field of `body` | Meaning | When left out |
@@ -137,10 +137,14 @@ Each tick runs in the same order as a vanilla particle: `tick` formulas, pushes,
 | `wind` | How much the wind carries it | `1` |
 | `force` | How much pull points move it | `1` |
 | `scatter` | How much it is blown aside by someone who passes within 1.5 blocks | `0` |
+| `apart` | How far it keeps from other particles that have `apart` too, in blocks, up to 4 | `0` |
 
 - A particle that is removed by touching still runs its rules on that tick, with `touched` at 1.
 - A particle that has come to rest looks for its ground only every 10 ticks, so many of them cost little.
 - Particles more than 64 blocks away do not touch anything.
+- With `apart`, two particles that are too close each move half of the way, over a few ticks. It moves them and gives no speed, so they come to rest side by side. Blocks still stop them.
+- For balls that touch, use `apart` twice as large as `size`. Two different values use the middle of both.
+- `apart` works between all particles that have it, up to 2000 of them. Later ones are not pushed. Keep the values close to each other, as small ones push less while much larger ones are around.
 
 ## Rules
 
@@ -213,6 +217,39 @@ It starts from what is written outside of `phases` and overrides that field by f
 
 A value set in one phase stays when the next one does not set it. Here `gravity` is still 0.3 in `cling`.
 Fields of `look` do not stay. They go back to what is written outside of `phases`.
+
+## Particles that come by themselves
+
+A second kind of file makes particles appear without anyone spawning them: `assets/<namespace>/quadaparticles/auto/<name>.json`.
+The name of the file does not matter.
+
+```json
+{ "block": "minecraft:redstone_lamp[lit=true]", "particle": "mypack:glow", "chance": 0.5, "at": "top" }
+```
+
+| Field | Meaning | When left out |
+|---|---|---|
+| `block` | A block, written as in commands: `minecraft:campfire[lit=true]` or `#minecraft:candles` | |
+| `item` | The model an item is shown with, which is the item name unless it has another `item_model`. Or an item tag, `#minecraft:swords` | |
+| `entity` | An entity type or `#tag` | |
+| `biome` | A biome or `#tag`. The particles float in the air there | |
+| `area` | `[x, y, z, x, y, z]`, two corner blocks as in `/fill`. Alone, the particles float in the air there. Together with one of the four above, it only counts inside | everywhere |
+| `particle` | Name of the particle, ours or vanilla | |
+| `chance` | Above 0 and up to 1. Has to be written | |
+| `count` | How many at a time, from 1 to 64 | `1` |
+| `at` | `surface` on the sides you can see, `inside`, `top` or `bottom`. Not for the air | `surface` |
+
+Write one of `block`, `item`, `entity` and `biome`, or only `area`.
+
+- `block`: random places around you are looked at each tick, as vanilla does for torches. A block right next to you gets its chance about 4 times a second, one 8 blocks away 2 times, one 16 blocks away once in 5 seconds, and none beyond 32 blocks. A covered block makes nothing with `surface`.
+- `biome` and `area`: 1334 places around you are looked at each tick. About `1334 * chance * lifetime` particles float around you, so start near `0.001`.
+- `item` and `entity`: each one within 48 blocks gets its chance every tick.
+- An item counts in either hand, lying on the ground, in an item frame and in an item display. In a hand the place is a guess from the way the body faces. To follow the hand of an avatar exactly, use `quadaParticles:follow`.
+- Entities you cannot see are left out, but what an invisible one holds still counts.
+- At most 256 come each tick, and none while 3000 of our particles are there.
+- With Particles set to Decreased in Video Settings fewer come, and with Minimal none.
+- The places are random on every screen, so two people do not see the same ones.
+- Everyone who has the pack on sees them. To stop them, take the file out or turn the pack off.
 
 ## Limits
 
@@ -379,7 +416,7 @@ Without Figura there is none of this.
 
 Errors are written to `logs/latest.log` with the file, the pack, the field and the place in the formula.
 All mistakes of a file are listed at once.
-A particle with a broken file keeps its last working version until the file is fixed.
+A particle with a broken file keeps its last working version until the file is fixed, and so does a file in `auto`.
 A field that this version does not know is an error too, so a typo never passes silently.
 
 ## Servers

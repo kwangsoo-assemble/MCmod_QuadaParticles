@@ -17,6 +17,8 @@ import kr.asmbl.quadaparticles.core.spec.Var;
  * 바닐라의 이동은 땅에 한 번 닿으면 영영 멈춘다 — 튕기고 미끄러지려고 새로 쓴다.
  */
 final class Motion {
+	static final double[] NO_PUSH = new double[3];
+
 	private static final double GRAVITY_PER_TICK = 0.04;
 	/** 바닐라처럼 이보다 빠르면 블록을 안 본다 — 훑을 블록이 너무 많다 */
 	private static final double MAX_COLLIDING_SPEED = 100;
@@ -104,7 +106,8 @@ final class Motion {
 		}
 	}
 
-	void step(Rng rng, Touch touch, SimWorld world, boolean collides) {
+	/** @param push 이번 틱에만 더 가는 만큼 — 속도에는 안 남는다 */
+	void step(Rng rng, Touch touch, SimWorld world, boolean collides, double[] push) {
 		set(Var.TOUCHED, 0);
 		boolean near = collides && world.distance(this.v[X], this.v[Y], this.v[Z]) <= FAR;
 		boolean look = near && Math.floorMod((int) get(Var.AGE) + this.turn, LOOK_EVERY) == 0;
@@ -123,12 +126,12 @@ final class Motion {
 		boolean floats = near && touch.water() == Water.FLOAT && floats(world);
 		double gravity = floats ? 0 : GRAVITY_PER_TICK * get(Var.GRAVITY);
 		boolean sits = touch.block() == Response.SLIDE || touch.block() == Response.BOUNCE;
-		if (this.resting && sits && !look && gravity > 0 && isStill()) {
+		if (this.resting && sits && !look && gravity > 0 && isStill() && push == NO_PUSH) {
 			return;
 		}
 
 		this.v[YD] -= gravity;
-		move(rng, touch, world, near, gravity);
+		move(rng, touch, world, near, gravity, push);
 		if (this.stuck) {
 			return;
 		}
@@ -144,8 +147,8 @@ final class Motion {
 		}
 	}
 
-	private void move(Rng rng, Touch touch, SimWorld world, boolean collides, double gravity) {
-		double[] want = {this.v[XD], this.v[YD], this.v[ZD]};
+	private void move(Rng rng, Touch touch, SimWorld world, boolean collides, double gravity, double[] push) {
+		double[] want = {this.v[XD] + push[0], this.v[YD] + push[1], this.v[ZD] + push[2]};
 		double fast = want[0] * want[0] + want[1] * want[1] + want[2] * want[2];
 		double[] go = want.clone();
 		double[] pastBlocks = go;
@@ -168,12 +171,18 @@ final class Motion {
 				continue;
 			}
 			touching |= face(axis, want[axis]);
+			double own = want[axis] - push[axis];
 			if (Math.abs(want[axis]) > hardest) {
 				hardest = Math.abs(want[axis]);
 				this.normal = new double[3];
 				this.normal[axis] = -Math.signum(want[axis]);
 			}
-			answer(rng, touch, pastBlocks[axis] != go[axis] ? touch.entity() : touch.block(), axis, want[axis], gravity);
+			Response response = pastBlocks[axis] != go[axis] ? touch.entity() : touch.block();
+			// 떠나던 것이 밀려서 닿았다 — 제 속도는 그대로 둔다
+			boolean leaving = own * want[axis] < 0 && (response == Response.SLIDE || response == Response.BOUNCE);
+			if (!leaving) {
+				answer(rng, touch, response, axis, own, gravity);
+			}
 		}
 		set(Var.TOUCHED, this.ended || (touching & ~this.faces) != 0 ? 1 : 0);
 		set(Var.ON_GROUND, (touching & face(1, -1)) != 0 ? 1 : 0);
@@ -183,12 +192,12 @@ final class Motion {
 		}
 	}
 
-	private void answer(Rng rng, Touch touch, Response response, int axis, double want, double gravity) {
+	private void answer(Rng rng, Touch touch, Response response, int axis, double speed, double gravity) {
 		switch (response) {
 			case BOUNCE -> {
-				double back = -want * number(touch.strength().eval(this.v, rng), 0);
+				double back = -speed * number(touch.strength().eval(this.v, rng), 0);
 				// 한 틱의 중력도 못 이기면 앉는다 — 안 그러면 땅에서 끝없이 떤다
-				this.v[XD + axis] = axis == 1 && want < 0 && back < gravity ? 0 : back;
+				this.v[XD + axis] = axis == 1 && speed < 0 && back < gravity ? 0 : back;
 			}
 			case STICK -> this.stuck = true;
 			case REMOVE -> this.ended = true;
