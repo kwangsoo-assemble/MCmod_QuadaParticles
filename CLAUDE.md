@@ -14,7 +14,7 @@ Minecraft 26.4.1 클라 전용 Fabric 모드 QuadaParticles(mod id `quadaparticl
 ## 규칙
 
 - **`core/` 는 마인크래프트 클래스를 쓰지 않는다** — 시뮬 도구가 게임 없이 이 폴더만 돌린다(`IsolationTest` 가 막는다)
-- **바닐라를 건드리는 것은 `mc/mixin/` 뿐이다** — 접근자 넷과, 미리 짤 파이프라인 목록에 우리 것을 더하는 하나. 더할 때마다 까닭을 그 파일에 적는다
+- **바닐라를 건드리는 것은 `mc/mixin/` 뿐이다** — 접근자 여섯과, 미리 짤 파이프라인 목록에 우리 것을 더하는 하나. 더할 때마다 까닭을 그 파일에 적는다
 - **묶음은 `ParticleGroup` 을 바로 물려받는다** — `QuadParticleGroup` 을 물려받으면 AsyncParticles 가 다른 스레드에서 돌린다
 - **`createParticle` 은 어느 스레드에서 불려도 되게 짠다** — 블록 animateTick 이 다른 스레드에서 돌 수 있다
 - **새 파이프라인은 `QuadaLayers` 의 `layer()` · `soft()` 로만 만든다** — `layer()` 것은 `addon/iris` 가 켜질 때 한 번 맡긴다(안 맡긴 것은 셰이더팩 화면에서 그리기를 통째로 건너뛴다). 둘 다 팩을 읽을 때 미리 짠다(빠지면 처음 쓰는 순간 화면이 멈칫한다)
@@ -28,7 +28,10 @@ Minecraft 26.4.1 클라 전용 Fabric 모드 QuadaParticles(mod id `quadaparticl
 - **난수는 씨앗값에서만 뽑는다** — `Math.random` 을 섞으면 화면마다 모습이 갈린다 · 멀다고 수식을 건너뛰면 난수 차례가 어긋나 역시 갈린다
 - **마인크래프트에 닿는 것은 `SimWorld`(묻기) · `Out`(내보내기) 두 창구로만** — `LevelWorld` 와 시뮬의 `BoxWorld` 가 같은 창구를 채운다
 - **서버가 정하는 것(바람 · 힘 지점 · 켜 둔 뿌리개 · 지우기)의 이름은 CH 와의 약속이다** — 전역 상태 `quadaParticles`(`addon/figura/SharedState` 가 읽어 `mc/part/Shared` 로 넘긴다) · 하네스 `custom_particle.ms` 와 같이 고친다
-- **`/ptc` 는 아바타 템플릿이 대신 뿌린다** — 그래서 템플릿이 `quadaParticles:release` 로 놓아 준다. `clear` 가 «누가 불렀나» 를 보는 규칙을 바꾸면 템플릿 `customParticles.lua` 도 같이 본다
+- **`/ptc` 는 우리가 신호를 먼저 받아 튼다**(`addon/figura/PtcSignals`) — 아바타는 못 듣는다. 이 모드가 없는 화면에서는 템플릿 `customParticles.lua` 가 튼다 → 신호의 칸을 바꾸면 CH `custom_particle.ms` · 템플릿도 같이 고친다
+- **흩는 셈은 `core/sim/Scatter` 한 벌이다** — 템플릿 `customParticles.lua` · 하네스 `particle_visual.py` 와 뽑는 차례까지 같다(`ScatterTest`). 다르면 화면마다 자리가 갈린다
+- **한 번 트는 길은 `api/Burst` 하나다** — `/ptc` 도 다른 모드도 이것으로 부른다. 밖에서 쓰는 이름이라 바꾸지 않고 더하기만 한다
+- **리플레이를 건너뛰면 지나온 신호가 한꺼번에 온다** — `addon/flashback/ReplayJump` 가 알아보고 버린다(Flashback 은 이름으로만 부른다 · 없어도 켜진다)
 - **파티클 묶음은 `for` 로만 훑는다** — AsyncParticles 가 통을 바꿔 끼우고, 그 통의 `stream()` 은 빈 칸까지 내서 게임이 꺼진다
 - **저절로 나오기는 클라 틱에서 따로 뽑는다(`mc/auto`)** — 바닐라 블록 뽑기에 얹으면 다른 스레드에서 돈다. 이름을 잇는 `Sources` 는 월드 · 태그 · 팩이 바뀌면 새로 만든다
 - **화면에 드는지는 `Sight` 가 틱 끝에 적어 둔 상자로 묶어서 묻는다** — 틱 사이에 자리 · 크기 · 생사를 바꾸는 길을 더하면 `QuadaParticle.moved()` 를 부른다(안 부르면 화면 가장자리에서 사라지거나 죽은 것이 그려진다)

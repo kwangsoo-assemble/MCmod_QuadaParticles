@@ -412,6 +412,39 @@ Without Figura there is none of this.
 - Raising `clear.n` by one removes everything with that `tag`, or everything when there is no `tag`. Emitters that are still in the list start again.
 - In a Flashback replay all of this comes back, also after jumping to another time. A particle that was spawned once shows only when the replay plays through that moment.
 
+### Bursts
+
+A burst is played once, by the FiguraFSB signal `CUSTOM_PARTICLE` or `CUSTOM_PARTICLE_PROXY`.
+The mod takes both before any avatar hears them, so everyone sees the burst once, with or without an avatar.
+Without the mod the signals reach the avatars as before.
+
+```
+{
+  id: "global:fire/explosion",
+  pos: [x, y, z],
+  key: "17",
+  sub: { amount, spread: [x, y, z], vel: [x, y, z], vel_spread: [x, y, z], color: [r, g, b, a],
+         gravity, lifetime, physics, power, seed, vars: { name: number }, tag }
+}
+```
+
+- `id` can be a vanilla particle too. Those know nothing of `vars` and `tag`.
+- Signals with the same `key` that arrive within a second are one burst.
+- With a `seed` the burst looks the same on every screen.
+- `amount` is at most 256. Everything in `sub` can be left out, and a field that makes no sense is taken as left out.
+- Nothing arrives in the first seconds after joining, until Figura and the server know each other.
+- Jumping over a burst in a Flashback replay skips it, like a vanilla particle.
+
+## From other mods
+
+`kr.asmbl.quadaparticles.api.Burst` plays the same bursts from Java. Call it on the render thread.
+
+```java
+Burst.of("global:fire/explosion", x, y, z).seed(7).var("big", 2).color(1, 0.4F, 0.2F, 1).play();
+```
+
+`play()` returns how many particles came out. An unknown name is logged once and gives 0.
+
 ## Errors
 
 Errors are written to `logs/latest.log` with the file, the pack, the field and the place in the formula.

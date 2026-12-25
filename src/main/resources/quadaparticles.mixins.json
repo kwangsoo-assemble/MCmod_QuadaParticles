@@ -6,9 +6,11 @@
 	"client": [
 		"HolderReferenceAccessor",
 		"MappedRegistryAccessor",
+		"ParticleAccessor",
 		"ParticleEngineAccessor",
 		"ParticleResourcesAccessor",
-		"RenderPipelinesMixin"
+		"RenderPipelinesMixin",
+		"SingleQuadParticleAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

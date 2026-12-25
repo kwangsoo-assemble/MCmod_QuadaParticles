@@ -5,7 +5,8 @@
 	"compatibilityLevel": "JAVA_21",
 	"client": [
 		"LuaParticleAccessor",
-		"LuaParticleMixin"
+		"LuaParticleMixin",
+		"ServerDataStoreMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
