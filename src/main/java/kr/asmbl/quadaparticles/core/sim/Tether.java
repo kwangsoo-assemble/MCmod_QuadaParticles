@@ -20,6 +20,9 @@ public final class Tether {
 
 	/** 한 틱에 이보다 멀리 가면 순간이동이다 — 사이를 잇지 않는다 */
 	private static final double JUMP = 8;
+	/** 이만큼 꼼짝 않던 것은 안 그려지던 것이다 — 그려지면 그동안 간 만큼 한꺼번에 뛴다 */
+	private static final int ASLEEP = 5;
+	private static final double WAKE_JUMP = 1;
 
 	private @Nullable Anchor anchor;
 	private final double[] home;
@@ -28,6 +31,8 @@ public final class Tether {
 	private Shift before;
 	private Shift now;
 	private boolean jumped;
+	/** 꼼짝 않은 틱 수 */
+	private int still;
 
 	/**
 	 * @param home 파티클의 제자리 {x, y, z} — 여기가 매인 것의 자리로 간다
@@ -53,7 +58,9 @@ public final class Tether {
 			return;
 		}
 		this.now = there();
-		this.jumped = !this.met || far(this.before, this.now) > JUMP;
+		double moved = far(this.before, this.now);
+		this.jumped = !this.met || moved > (this.still >= ASLEEP ? WAKE_JUMP : JUMP);
+		this.still = moved == 0 ? this.still + 1 : 0;
 		this.met = true;
 		if (this.jumped) {
 			this.before = this.now;

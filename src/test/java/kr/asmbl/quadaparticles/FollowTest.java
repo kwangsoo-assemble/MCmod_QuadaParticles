@@ -94,6 +94,34 @@ class FollowTest {
 	}
 
 	@Test
+	void doesNotSlideWhenThePartIsDrawnAgain() {
+		this.hand = new double[] {0, 5, 0};
+		Tether tether = tie(0, 5, 0);
+		for (int i = 0; i < 6; i++) {
+			tether.tick();
+		}
+		this.hand = new double[] {4, 5, 0};
+		tether.tick();
+		assertTrue(tether.jumped());
+		assertArrayEquals(new double[] {4, 0, 0}, list(tether.now()));
+
+		// 서 있다가 걷기 시작한 것은 잇는다
+		for (int i = 0; i < 6; i++) {
+			tether.tick();
+		}
+		this.hand = new double[] {4.3, 5, 0};
+		tether.tick();
+		assertFalse(tether.jumped());
+
+		// 프레임이 잠깐 끊긴 것도 잇는다
+		tether.tick();
+		tether.tick();
+		this.hand = new double[] {6.3, 5, 0};
+		tether.tick();
+		assertFalse(tether.jumped());
+	}
+
+	@Test
 	void drawsRightOnThePartBetweenTicks() {
 		this.hand = new double[] {0, 5, 0};
 		Tether tether = tie(0, 5, 0);

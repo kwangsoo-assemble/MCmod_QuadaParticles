@@ -7,7 +7,7 @@ This mod was written with an AI coding tool (Claude Code) and is checked by the 
 
 | Item | Value |
 |---|---|
-| Version | `0.6.0` (test build) |
+| Version | `0.6.1` (test build) |
 | Target | Minecraft 26.4.1, Fabric, client only |
 | Requires | Fabric Loader 0.20.1+, Fabric API |
 | Works with | Iris, Figura, FiguraFSB (all optional) |

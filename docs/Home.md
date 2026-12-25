@@ -333,6 +333,7 @@ quadaParticles:follow(dust, models.model.RightArm.Hand)
 - To leave a trail of dust, follow with an invisible particle (`"textures": []`) that emits the dust. The dust stays where it was made.
 - While the part is hidden or not drawn, the particle waits at the last place.
 - When the part jumps more than 8 blocks in a tick, the particle jumps too and draws no line or ribbon in between.
+- A player outside your view is not drawn, so the particle waits at the last place. When you look back, it jumps to the part without a line.
 
 ### onEvent
 
