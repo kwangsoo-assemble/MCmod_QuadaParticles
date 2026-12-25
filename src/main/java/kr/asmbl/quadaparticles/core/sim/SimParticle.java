@@ -32,6 +32,8 @@ public final class SimParticle {
 	private int phase;
 	private int nextPhase = Rules.SAME;
 	private boolean dead;
+	private Shift shift = Shift.NONE;
+	private Shift shiftBefore = Shift.NONE;
 
 	public SimParticle(Program program, double x, double y, double z, double xd, double yd, double zd) {
 		this.program = program;
@@ -82,7 +84,7 @@ public final class SimParticle {
 
 	/** 지금 자리에서 가장 먼 꼬리까지 */
 	public double spread() {
-		return this.trace.spread(get(Var.X), get(Var.Y), get(Var.Z));
+		return this.trace.spread(get(Var.X) + this.shift.x(), get(Var.Y) + this.shift.y(), get(Var.Z) + this.shift.z());
 	}
 
 	/**
@@ -129,6 +131,19 @@ public final class SimParticle {
 		return slot == null ? Double.NaN : this.v[slot];
 	}
 
+	/**
+	 * 이번 틱의 월드 자리는 셈의 자리에서 이만큼 옮겨져 있다 — {@link #birth} 나 {@link #tick} 바로 앞에 부른다.
+	 *
+	 * @param jumped 앞 자리와 잇지 않는다
+	 */
+	public void carry(Shift shift, boolean jumped) {
+		this.shiftBefore = jumped ? shift : this.shift;
+		this.shift = shift;
+		if (jumped) {
+			this.trace.forget();
+		}
+	}
+
 	public boolean isBorn() {
 		return this.rng != null;
 	}
@@ -142,7 +157,8 @@ public final class SimParticle {
 		this.rng = new Rng(seed);
 		this.motion = new Motion(this.v, this.program.body(), (int) seed);
 		this.rules = new Rules(this.v, this.rng, seed, this.program.timers());
-		lookAround(world);
+		SimWorld here = this.shift.in(world);
+		lookAround(here);
 		run(this.program.keep(), false);
 		for (Assign assign : this.program.birth()) {
 			boolean given = this.lifetimeGiven && assign.slot() == Var.LIFETIME.ordinal()
@@ -154,11 +170,12 @@ public final class SimParticle {
 		if (!this.lifetimeGiven) {
 			set(Var.LIFETIME, Math.max(1, Math.rint(get(Var.LIFETIME))));
 		}
-		this.motion.fit(this.rng, this.scaleGiven, now().touch(), world, collides);
+		this.motion.fit(this.rng, this.scaleGiven, now().touch(), here, collides);
 		// 첫 틱이 오기 전에 한 번 그려진다 — 그때의 모습
 		run(now().tick(), true);
 		remember();
-		this.trace.start(get(Var.X), get(Var.Y), get(Var.Z), get(Var.XD), get(Var.YD), get(Var.ZD));
+		this.trace.start(get(Var.X) + this.shift.x(), get(Var.Y) + this.shift.y(), get(Var.Z) + this.shift.z(),
+				get(Var.XD), get(Var.YD), get(Var.ZD));
 	}
 
 	public void tick(SimWorld world, Out out, boolean collides) {
@@ -172,6 +189,7 @@ public final class SimParticle {
 		if (this.nextPhase != Rules.SAME) {
 			this.phase = this.nextPhase;
 			set(Var.PHASE_AGE, 0);
+			out.happen("phase", now().name());
 		}
 		Phase now = now();
 		set(Var.AGE, age);
@@ -179,15 +197,20 @@ public final class SimParticle {
 		set(Var.LIFE, age / lifetime);
 		set(Var.BORN, age == 1 ? 1 : 0);
 		set(Var.ENDING, age == lifetime ? 1 : 0);
-		lookAround(world);
+		SimWorld here = this.shift.in(world);
+		lookAround(here);
 		run(now.tick(), false);
 
-		Forces.push(this.v, this.rng, now.react(), world);
-		this.motion.fit(this.rng, this.scaleGiven, now.touch(), world, collides);
-		this.motion.step(this.rng, now.touch(), world, collides);
-		this.trace.move(this.before[Var.X.ordinal()], this.before[Var.Y.ordinal()], this.before[Var.Z.ordinal()],
-				get(Var.X), get(Var.Y), get(Var.Z));
-		this.nextPhase = this.rules.run(now.rules(), this.motion.normal(), out);
+		Forces.push(this.v, this.rng, now.react(), here);
+		this.motion.fit(this.rng, this.scaleGiven, now.touch(), here, collides);
+		this.motion.step(this.rng, now.touch(), here, collides);
+		this.trace.move(this.before[Var.X.ordinal()] + this.shiftBefore.x(), this.before[Var.Y.ordinal()] + this.shiftBefore.y(),
+				this.before[Var.Z.ordinal()] + this.shiftBefore.z(),
+				get(Var.X) + this.shift.x(), get(Var.Y) + this.shift.y(), get(Var.Z) + this.shift.z());
+		if (get(Var.TOUCHED) != 0) {
+			out.happen("touch", null);
+		}
+		this.nextPhase = this.rules.run(now.rules(), this.motion.normal(), this.shift.from(out));
 		this.dead = this.motion.ended() || this.rules.removed();
 	}
 

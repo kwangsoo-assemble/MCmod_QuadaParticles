@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import kr.asmbl.quadaparticles.QuadaParticles;
@@ -37,12 +38,20 @@ import net.minecraft.resources.Identifier;
  * <p>등록부에서는 뺄 수 없다. 팩에서 빠진 우리 이름은 아무것도 안 만드는 이름으로 남고,
  * 바꿔 끼운 바닐라 이름은 원래 공급자로 돌아간다.
  */
-final class PackParticles {
+public final class PackParticles {
+	private static Set<Identifier> names = Set.of();
+
 	/** 지금 도는 것 — 새로 읽은 파일이 틀리면 여기 것을 이어 쓴다 */
 	private Map<Identifier, ParticleSpec> active = Map.of();
 	private final Map<Identifier, QuadaProvider> providers = new HashMap<>();
 	/** 우리가 등록부에 넣지 않은 이름(바닐라 · 다른 모드)의 원래 공급자 */
 	private final Map<Identifier, ParticleProvider<?>> originals = new HashMap<>();
+
+	/** 지금 켜진 팩에 있는 우리 파티클인가 · 이름공간을 안 적으면 minecraft 다 */
+	public static boolean has(String name) {
+		Identifier id = Identifier.tryParse(name);
+		return id != null && names.contains(id);
+	}
 
 	void apply(PackParticleListener.Loaded loaded, Preparations sprites) {
 		Map<Identifier, ParticleSpec> next = new TreeMap<>(loaded.specs());
@@ -76,6 +85,7 @@ final class PackParticles {
 			}
 		}
 		this.active = next;
+		names = Set.copyOf(next.keySet());
 
 		if (!missing.isEmpty()) {
 			QuadaParticles.LOGGER.warn("없는 그림: {}", String.join(", ", missing));

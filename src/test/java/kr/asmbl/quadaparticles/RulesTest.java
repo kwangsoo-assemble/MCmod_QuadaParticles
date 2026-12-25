@@ -83,6 +83,15 @@ class RulesTest {
 	}
 
 	@Test
+	void tellsWhatHappenedInOrder() {
+		SimParticle p = this.world.born("\"birth\":{\"gravity\":1},\"start\":\"fall\",\"phases\":{"
+				+ "\"fall\":{\"rules\":[{\"when\":\"touched\",\"do\":[{\"notify\":\"landed\"},{\"phase\":\"lie\"}]}]},"
+				+ "\"lie\":{\"rules\":[{\"when\":\"phase_age == 2\",\"do\":[{\"notify\":\"faded\"}]}]}}");
+		this.world.ticks(p, 60);
+		assertEquals(List.of("touch", "notify landed", "phase lie", "notify faded"), this.world.happened);
+	}
+
+	@Test
 	void phaseRulesReplaceTheBaseRules() {
 		SimParticle p = this.world.born(rule("", sound("base")) + ",\"start\":\"b\",\"phases\":{\"a\":{},\"b\":{\"rules\":[{\"when\":\"age == 2\",\"do\":[{\"phase\":\"a\"}]}]}}");
 		this.world.ticks(p, 5);

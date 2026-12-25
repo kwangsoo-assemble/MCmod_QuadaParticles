@@ -19,6 +19,7 @@ import kr.asmbl.quadaparticles.core.sim.SimParticle;
 import kr.asmbl.quadaparticles.core.sim.SimWorld;
 import kr.asmbl.quadaparticles.core.spec.SpecBook;
 import kr.asmbl.quadaparticles.core.spec.Var;
+import org.jspecify.annotations.Nullable;
 
 /** 시험용 월드 — 윗면이 y = 0 인 땅에서 시작한다. 카메라는 원점이다. */
 final class TestWorld implements SimWorld, Out {
@@ -32,6 +33,8 @@ final class TestWorld implements SimWorld, Out {
 
 	final List<Child> children = new ArrayList<>();
 	final List<String> sounds = new ArrayList<>();
+	/** 일어난 일 — «일 이름» */
+	final List<String> happened = new ArrayList<>();
 	int room = Integer.MAX_VALUE;
 
 	/** @param quada quada 칸 안에 적을 것 */
@@ -110,6 +113,11 @@ final class TestWorld implements SimWorld, Out {
 	@Override
 	public void sound(String id, double x, double y, double z, double volume, double pitch) {
 		this.sounds.add(id + " " + volume + " " + pitch);
+	}
+
+	@Override
+	public void happen(String what, @Nullable String name) {
+		this.happened.add(name == null ? what : what + " " + name);
 	}
 
 	static double speed(Child child) {

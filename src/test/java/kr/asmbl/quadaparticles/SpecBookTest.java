@@ -116,7 +116,8 @@ class SpecBookTest {
 		fails(file("\"rules\":{}"), "quada.rules:");
 		fails(file("\"rules\":[{\"when\":\"agee\"}]"), "quada.rules[0].when: 모르는 이름 agee", "quada.rules[0].do");
 		fails(file("\"rules\":[{\"once\":true,\"every\":3,\"do\":[\"remove\"]}]"), "quada.rules[0]: once");
-		fails(file("\"rules\":[{\"every\":0,\"do\":[\"die\",{\"notify\":\"a\"}]}]"), "quada.rules[0].every", "quada.rules[0].do[0]", "quada.rules[0].do[1]");
+		fails(file("\"rules\":[{\"every\":0,\"do\":[\"die\",{\"shout\":\"a\"},{\"notify\":\"\"}]}],\"tag\":\"\""),
+				"quada.rules[0].every", "quada.rules[0].do[0]", "quada.rules[0].do[1]", "quada.rules[0].do[2].notify", "quada.tag");
 		fails(file("\"rules\":[{\"do\":[{\"set\":{\"age\":1}},{\"phase\":\"b\"}]}],\"phases\":{\"a\":{}},\"start\":\"c\""),
 				"quada.rules[0].do[0].set.age", "quada.rules[0].do[1].phase", "quada.start");
 		fails(file("\"rules\":[{\"do\":[{\"emit\":{\"from\":{\"cube\":1},\"inherit\":[\"size\"],\"toward\":[1,2]}}]}]"),
@@ -133,6 +134,13 @@ class SpecBookTest {
 		fails(file("\"look\":{\"planes\":5,\"tail\":1,\"soft\":-1,\"pivot\":0}"), "quada.look.planes", "quada.look.tail", "quada.look.soft", "quada.look.pivot");
 		// 비율은 look 으로만 적는다 · 이름은 수식에서 못 부른다
 		fails(file("\"tick\":{\"width\":2,\"size\":\"stretch\"}"), "quada.tick.width", "quada.tick.size: 모르는 이름 stretch");
+	}
+
+	@Test
+	void tagIsEmptyUnlessWritten() {
+		SpecBook book = SpecBook.read(Map.of("test:a", file("\"tag\":\"dust\""), "test:b", file("\"tick\":{}")));
+		assertEquals("dust", book.specs().get("test:a").tag());
+		assertEquals("", book.specs().get("test:b").tag());
 	}
 
 	@Test

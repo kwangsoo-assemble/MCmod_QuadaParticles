@@ -39,6 +39,12 @@ public final class Trace {
 		write(x, y, z);
 	}
 
+	/** 지나온 길을 잊는다 — 멀리 옮겨져 이을 수 없다 */
+	void forget() {
+		this.newest = -1;
+		this.count = 0;
+	}
+
 	private void turn(double x, double y, double z) {
 		this.step = Math.sqrt(x * x + y * y + z * z);
 		if (this.step > MOVED) {

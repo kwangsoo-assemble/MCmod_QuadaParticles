@@ -119,7 +119,7 @@ public final class SimDump {
 	private record Track(String kind, int from, List<double[]> rows, Map<Integer, double[]> meshes) {
 	}
 
-	/** 소리이거나, 우리가 돌릴 수 없는(바닐라) 파티클을 낸 일 */
+	/** 소리이거나, 알림이거나, 우리가 돌릴 수 없는(바닐라) 파티클을 낸 일 */
 	private record Event(int tick, String what, String id, double[] pos, double[] values) {
 	}
 
@@ -264,6 +264,14 @@ public final class SimDump {
 		@Override
 		public void sound(String id, double x, double y, double z, double volume, double pitch) {
 			SimDump.this.events.add(new Event(SimDump.this.tick, "sound", id, new double[] {x, y, z}, new double[] {volume, pitch}));
+		}
+
+		@Override
+		public void happen(String what, @Nullable String name) {
+			if (what.equals("notify")) {
+				double[] pos = {this.particle.get(Var.X), this.particle.get(Var.Y), this.particle.get(Var.Z)};
+				SimDump.this.events.add(new Event(SimDump.this.tick, what, name, pos, new double[0]));
+			}
 		}
 	}
 }

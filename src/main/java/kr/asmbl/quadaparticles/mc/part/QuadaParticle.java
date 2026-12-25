@@ -5,13 +5,19 @@
  */
 package kr.asmbl.quadaparticles.mc.part;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicLong;
 import kr.asmbl.quadaparticles.core.shape.Pose;
 import kr.asmbl.quadaparticles.core.shape.Shaper;
 import kr.asmbl.quadaparticles.core.sim.Child;
 import kr.asmbl.quadaparticles.core.sim.Limits;
 import kr.asmbl.quadaparticles.core.sim.Out;
+import kr.asmbl.quadaparticles.core.sim.Shift;
 import kr.asmbl.quadaparticles.core.sim.SimParticle;
+import kr.asmbl.quadaparticles.core.sim.Tether;
 import kr.asmbl.quadaparticles.core.spec.Look;
 import kr.asmbl.quadaparticles.core.spec.Var;
 import kr.asmbl.quadaparticles.mc.draw.Drawn;
@@ -39,8 +45,16 @@ public final class QuadaParticle extends SingleQuadParticle {
 	/** 부른 쪽이 중력을 0 으로 준 것과 안 준 것을 가른다 */
 	private static final float GRAVITY_NOT_GIVEN = -0.0F;
 	private static final float BOX = 0.2F;
+	private static final AtomicLong BORN = new AtomicLong();
+
+	/** 파티클에 생긴 일을 듣는다 — touch · phase · notify 는 {@link Out#happen} 대로, 끝나면 remove */
+	public interface Listener {
+		void hear(String what, @Nullable String name);
+	}
 
 	private final QuadaKind kind;
+	/** 태어난 차례 */
+	private final long number = BORN.getAndIncrement();
 	private final SimParticle sim;
 	/** 묶음에 들어와야 정해진다 */
 	private @Nullable LevelWorld world;
@@ -48,6 +62,12 @@ public final class QuadaParticle extends SingleQuadParticle {
 	private int depth;
 	private long seed = ThreadLocalRandom.current().nextLong();
 	private float sizeGiven = 1;
+	/** 파일의 것 · 부른 쪽이 준 것 · 부모의 것이 모두 쌓인다 */
+	private Set<String> tags;
+	/** 부른 아바타의 주인 — 아바타가 부른 것이 아니면 없다 */
+	private @Nullable UUID caller;
+	private @Nullable Listener listener;
+	private @Nullable Tether tether;
 
 	/** ⚠ 어느 스레드에서든 불린다 — 셈은 {@link #birth} 에서 시작한다 */
 	QuadaParticle(ClientLevel level, QuadaKind kind, double x, double y, double z, double xd, double yd, double zd) {
@@ -60,6 +80,8 @@ public final class QuadaParticle extends SingleQuadParticle {
 		this.zd = zd;
 		this.lifetime = (int) this.sim.get(Var.LIFETIME);
 		this.gravity = GRAVITY_NOT_GIVEN;
+		String tag = kind.spec().tag();
+		this.tags = tag.isEmpty() ? Set.of() : Set.of(tag);
 	}
 
 	// ── 부른 쪽이 주는 값 ──
@@ -81,6 +103,35 @@ public final class QuadaParticle extends SingleQuadParticle {
 	/** @return 파일의 vars 에 없는 이름이면 NaN */
 	public double getVar(String name) {
 		return this.sim.getVar(name);
+	}
+
+	public void addTag(String tag) {
+		if (!this.tags.contains(tag)) {
+			this.tags = new HashSet<>(this.tags);
+			this.tags.add(tag);
+		}
+	}
+
+	public void setCaller(@Nullable UUID caller) {
+		this.caller = caller;
+	}
+
+	/** @param listener null 이면 그만 듣는다 */
+	public void listen(@Nullable Listener listener) {
+		this.listener = listener;
+	}
+
+	/** 지금 자리를 움직이는 것의 자리로 옮기고, 그 뒤로 함께 움직인다 */
+	public void follow(Tether.Anchor anchor) {
+		Shift shift = shift();
+		this.tether = new Tether(anchor, new double[] {this.x - shift.x(), this.y - shift.y(), this.z - shift.z()}, shift);
+	}
+
+	/** 지금 자리에서 제 움직임만 이어 간다 */
+	public void unfollow() {
+		if (this.tether != null) {
+			this.tether.letGo();
+		}
 	}
 
 	@Override
@@ -115,6 +166,7 @@ public final class QuadaParticle extends SingleQuadParticle {
 		}
 		run(() -> {
 			takeMotion();
+			moveAlong();
 			this.sim.birth(this.seed, world, this.hasPhysics);
 			this.lifetime = (int) this.sim.get(Var.LIFETIME);
 			giveMotion();
@@ -138,12 +190,19 @@ public final class QuadaParticle extends SingleQuadParticle {
 			if (this.gravity != (float) this.sim.get(Var.GRAVITY)) {
 				this.sim.set(Var.GRAVITY, this.gravity);
 			}
+			moveAlong();
 			this.sim.tick(world, new Hands(world), this.hasPhysics);
 			if (this.sim.isDead()) {
 				this.remove();
 				return;
 			}
 			giveMotion();
+			if (this.tether != null && this.tether.jumped()) {
+				Shift shift = shift();
+				this.xo = this.sim.between(Var.X, 0) + shift.x();
+				this.yo = this.sim.between(Var.Y, 0) + shift.y();
+				this.zo = this.sim.between(Var.Z, 0) + shift.z();
+			}
 			this.age = (int) this.sim.get(Var.AGE);
 			this.onGround = this.sim.get(Var.ON_GROUND) != 0;
 		}));
@@ -159,21 +218,49 @@ public final class QuadaParticle extends SingleQuadParticle {
 		}
 	}
 
+	/** 매인 것이 옮겨 놓은 만큼 — 셈의 자리에 더하면 월드 자리다 */
+	private Shift shift() {
+		return this.tether == null ? Shift.NONE : this.tether.now();
+	}
+
+	private void moveAlong() {
+		if (this.tether != null) {
+			this.tether.tick();
+			this.sim.carry(this.tether.now(), this.tether.jumped());
+		}
+	}
+
 	private void takeMotion() {
-		this.sim.set(Var.X, this.x);
-		this.sim.set(Var.Y, this.y);
-		this.sim.set(Var.Z, this.z);
+		Shift shift = shift();
+		this.sim.set(Var.X, this.x - shift.x());
+		this.sim.set(Var.Y, this.y - shift.y());
+		this.sim.set(Var.Z, this.z - shift.z());
 		this.sim.set(Var.XD, this.xd);
 		this.sim.set(Var.YD, this.yd);
 		this.sim.set(Var.ZD, this.zd);
 	}
 
 	private void giveMotion() {
-		this.setPos(this.sim.get(Var.X), this.sim.get(Var.Y), this.sim.get(Var.Z));
+		Shift shift = shift();
+		this.setPos(this.sim.get(Var.X) + shift.x(), this.sim.get(Var.Y) + shift.y(), this.sim.get(Var.Z) + shift.z());
 		this.xd = this.sim.get(Var.XD);
 		this.yd = this.sim.get(Var.YD);
 		this.zd = this.sim.get(Var.ZD);
 		this.gravity = (float) this.sim.get(Var.GRAVITY);
+	}
+
+	@Override
+	public void remove() {
+		if (this.isAlive()) {
+			super.remove();
+			tell("remove", null);
+		}
+	}
+
+	private void tell(String what, @Nullable String name) {
+		if (this.listener != null) {
+			this.listener.hear(what, name);
+		}
 	}
 
 	/** 규칙이 낸 것을 게임에 넣는다 */
@@ -196,6 +283,12 @@ public final class QuadaParticle extends SingleQuadParticle {
 			if (made instanceof QuadaParticle ours) {
 				ours.depth = parent.depth + 1;
 				ours.seed = child.seed();
+				ours.caller = parent.caller;
+				if (parent.tags.containsAll(ours.tags)) {
+					ours.tags = parent.tags;
+				} else {
+					parent.tags.forEach(ours::addTag);
+				}
 				child.vars().forEach(ours::setVar);
 			}
 			double[] color = child.color();
@@ -209,6 +302,11 @@ public final class QuadaParticle extends SingleQuadParticle {
 		public void sound(String id, double x, double y, double z, double volume, double pitch) {
 			QuadaParticle.this.kind.sound(id).ifPresent(sound -> this.world.playSound(sound, x, y, z, volume, pitch));
 		}
+
+		@Override
+		public void happen(String what, @Nullable String name) {
+			tell(what, name);
+		}
 	}
 
 	// ── 그리기 ──
@@ -217,13 +315,46 @@ public final class QuadaParticle extends SingleQuadParticle {
 		return this.kind;
 	}
 
+	/** 지금까지 태어난 파티클의 수 — 다음에 태어날 것의 {@link #number} 다 */
+	static long countBorn() {
+		return BORN.get();
+	}
+
+	long number() {
+		return this.number;
+	}
+
+	Set<String> tags() {
+		return this.tags;
+	}
+
+	@Nullable UUID caller() {
+		return this.caller;
+	}
+
+	int age() {
+		return this.age;
+	}
+
+	/** 다음 틱이 마지막인가 */
+	boolean isLastTick() {
+		return this.age >= this.lifetime - 1;
+	}
+
+	/** 틱에서 셈한 자리보다 매인 것이 더 간 만큼 */
+	private Shift ahead(float partialTick) {
+		return this.tether == null ? Shift.NONE : this.tether.ahead(partialTick);
+	}
+
 	/** 가운데 점만 보면 큰 그림이 화면 가장자리에서 툭 사라진다 — 크기까지 본다 */
 	boolean isIn(Frustum frustum) {
 		if (!this.isAlive() || this.kind.sprites().isEmpty() && this.sim.look().shape() != Look.Shape.ITEM) {
 			return false;
 		}
 		double reach = Shaper.reach(this.sim, this.sizeGiven);
-		return reach > 0 && frustum.isVisible(new AABB(this.xo, this.yo, this.zo, this.x, this.y, this.z).inflate(reach));
+		Shift ahead = ahead(1);
+		return reach > 0 && frustum.isVisible(new AABB(this.xo, this.yo, this.zo, this.x, this.y, this.z)
+				.expandTowards(ahead.x(), ahead.y(), ahead.z()).inflate(reach));
 	}
 
 	void draw(Drawn out, float partialTick) {
@@ -236,10 +367,11 @@ public final class QuadaParticle extends SingleQuadParticle {
 			return;
 		}
 		double[] eye = out.eye().at();
+		Shift ahead = ahead(partialTick);
 		Pose pose = out.shaper().pose(this.sim, partialTick, this.sizeGiven, out.eye(),
-				Mth.lerp(partialTick, this.xo, this.x) - eye[0],
-				Mth.lerp(partialTick, this.yo, this.y) - eye[1],
-				Mth.lerp(partialTick, this.zo, this.z) - eye[2]);
+				Mth.lerp(partialTick, this.xo, this.x) + ahead.x() - eye[0],
+				Mth.lerp(partialTick, this.yo, this.y) + ahead.y() - eye[1],
+				Mth.lerp(partialTick, this.zo, this.z) + ahead.z() - eye[2]);
 		Look look = this.sim.look();
 		int light = this.getLightCoords(partialTick);
 		if (look.shape() == Look.Shape.ITEM) {

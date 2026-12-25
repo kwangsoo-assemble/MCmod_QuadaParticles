@@ -77,13 +77,18 @@ public final class QuadaKind {
 	Optional<ParticleOptions> child(String name, ClientLevel level) {
 		return this.children.computeIfAbsent(name, key -> {
 			try {
-				return Optional.of(ParticleArgument.INSTANCE.parse(new StringReader(key), new ParseContext.Simple(
-						PermissionSet.NO_PERMISSIONS, level.registryAccess(), level.enabledFeatures(), ValidationWrapper.Provider.LAZY)));
+				return Optional.of(parse(key, level));
 			} catch (CommandSyntaxException e) {
 				QuadaParticles.LOGGER.warn("{} 이 낼 수 없는 파티클이다 - {}: {}", this.spec.name(), key, e.getMessage());
 				return Optional.empty();
 			}
 		});
+	}
+
+	/** @param name «이름공간:이름» · 바닐라 것은 뒤에 {…} 를 붙일 수 있다 */
+	static ParticleOptions parse(String name, ClientLevel level) throws CommandSyntaxException {
+		return ParticleArgument.INSTANCE.parse(new StringReader(name), new ParseContext.Simple(
+				PermissionSet.NO_PERMISSIONS, level.registryAccess(), level.enabledFeatures(), ValidationWrapper.Provider.LAZY));
 	}
 
 	Optional<SoundEvent> sound(String name) {

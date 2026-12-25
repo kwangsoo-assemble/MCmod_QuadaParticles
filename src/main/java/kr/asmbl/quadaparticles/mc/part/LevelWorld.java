@@ -43,7 +43,7 @@ final class LevelWorld implements SimWorld {
 
 	void nextTick() {
 		this.passers = null;
-		this.air = Weather.now();
+		this.air = Shared.now().air();
 		this.children = 0;
 		this.sounds = 0;
 	}

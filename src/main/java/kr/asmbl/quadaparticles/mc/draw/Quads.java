@@ -7,6 +7,7 @@ package kr.asmbl.quadaparticles.mc.draw;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.Arrays;
+import org.joml.Vector3f;
 
 /** 한 층에 그릴 네모들 — 꼭짓점 넷이 한 장. 프레임마다 비우고 다시 채운다. */
 final class Quads {
@@ -33,23 +34,39 @@ final class Quads {
 		this.count++;
 	}
 
-	/** 마지막 네모를 보는 이 쪽으로 닮은꼴로 당긴다 — 화면에서는 그대로다 */
-	void pullLast(float amount) {
-		for (int i = (this.count - 4) * FLOATS; i < this.count * FLOATS; i += FLOATS) {
-			this.places[i] *= amount;
-			this.places[i + 1] *= amount;
-			this.places[i + 2] *= amount;
+	void write(VertexConsumer out) {
+		for (int i = 0; i < this.count; i++) {
+			write(out, i, 0, 0, 0, 1);
 		}
 	}
 
-	void write(VertexConsumer out) {
-		for (int i = 0; i < this.count; i++) {
-			int at = i * FLOATS;
-			out.addVertex(this.places[at], this.places[at + 1], this.places[at + 2])
-					.setUv(this.places[at + 3], this.places[at + 4])
-					.setColor(this.looks[i * INTS])
-					.setLight(this.looks[i * INTS + 1]);
+	/**
+	 * 네모마다 눈 쪽으로 닮은꼴로 당겨 쓴다 — 화면에서는 그대로다.
+	 *
+	 * @param back   눈의 뒤쪽 방향
+	 * @param nearby 눈앞 이만큼까지. 이미 더 가까운 것은 그대로 둔다
+	 */
+	void writePulled(VertexConsumer out, Vector3f eye, double[] back, float nearby) {
+		for (int quad = 0; quad < this.count; quad += 4) {
+			double nearest = Double.POSITIVE_INFINITY;
+			for (int i = quad; i < quad + 4; i++) {
+				int at = i * FLOATS;
+				nearest = Math.min(nearest, -((this.places[at] - eye.x) * back[0] + (this.places[at + 1] - eye.y) * back[1]
+						+ (this.places[at + 2] - eye.z) * back[2]));
+			}
+			float keep = nearest > nearby ? (float) (nearby / nearest) : 1;
+			for (int i = quad; i < quad + 4; i++) {
+				write(out, i, eye.x * (1 - keep), eye.y * (1 - keep), eye.z * (1 - keep), keep);
+			}
 		}
+	}
+
+	private void write(VertexConsumer out, int i, float x, float y, float z, float scale) {
+		int at = i * FLOATS;
+		out.addVertex(this.places[at] * scale + x, this.places[at + 1] * scale + y, this.places[at + 2] * scale + z)
+				.setUv(this.places[at + 3], this.places[at + 4])
+				.setColor(this.looks[i * INTS])
+				.setLight(this.looks[i * INTS + 1]);
 	}
 
 	boolean isEmpty() {

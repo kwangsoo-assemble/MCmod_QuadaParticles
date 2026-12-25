@@ -35,7 +35,7 @@ public final class QuadaGroup extends ParticleGroup<QuadaParticle> {
 	@Override
 	public boolean add(Particle particle) {
 		QuadaParticle ours = (QuadaParticle) particle;
-		if (Limits.hasRoom(this.size(), ours.kind().spec().priority()) && super.add(particle)) {
+		if (!Sweep.takes(ours) && Limits.hasRoom(this.size(), ours.kind().spec().priority()) && super.add(particle)) {
 			ours.birth(this.world);
 			return true;
 		}
@@ -47,6 +47,9 @@ public final class QuadaGroup extends ParticleGroup<QuadaParticle> {
 	@Override
 	public void tickParticles() {
 		this.world.nextTick();
+		if (!Sweep.isIdle()) {
+			this.particles.stream().filter(Sweep::takes).forEach(QuadaParticle::remove);
+		}
 		super.tickParticles();
 	}
 

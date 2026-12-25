@@ -27,7 +27,9 @@ Minecraft 26.4.1 클라 전용 Fabric 모드 QuadaParticles(mod id `quadaparticl
 - **바닐라 칸(자리 · 속도 · 중력 · 색)은 부른 쪽 것이다** — Figura 가 바로 읽고 쓴다. 틱마다 가져와 셈하고 도로 넣는다
 - **난수는 씨앗값에서만 뽑는다** — `Math.random` 을 섞으면 화면마다 모습이 갈린다 · 멀다고 수식을 건너뛰면 난수 차례가 어긋나 역시 갈린다
 - **마인크래프트에 닿는 것은 `SimWorld`(묻기) · `Out`(내보내기) 두 창구로만** — `LevelWorld` 와 시뮬의 `BoxWorld` 가 같은 창구를 채운다
-- **바람 · 힘 지점의 이름은 CH 와의 약속이다** — 전역 상태 `quadaParticles`(`addon/figura/SharedAir`) · 하네스 `custom_particle.ms` 와 같이 고친다
+- **서버가 정하는 것(바람 · 힘 지점 · 켜 둔 뿌리개 · 지우기)의 이름은 CH 와의 약속이다** — 전역 상태 `quadaParticles`(`addon/figura/SharedState` 가 읽어 `mc/part/Shared` 로 넘긴다) · 하네스 `custom_particle.ms` 와 같이 고친다
+- **`/ptc` 는 아바타 템플릿이 대신 뿌린다** — 그래서 템플릿이 `quadaParticles:release` 로 놓아 준다. `clear` 가 «누가 불렀나» 를 보는 규칙을 바꾸면 템플릿 `customParticles.lua` 도 같이 본다
+- **떠 있는 것을 한꺼번에 지우는 일은 `Sweep` 하나로 한다** — 갓 태어나 아직 묶음 밖에 있는 것까지 지우려고 두 틱을 쥐고 있는다
 - **새 칸은 `SpecReader` 의 «아는 칸» 과 `docs/` 에 같이 넣는다** — 모르는 칸은 오류로 알린다
 - **등록부를 연 뒤에는 `finally` 로 닫는다** · `freeze()` 를 다시 부르지 않는다(태그가 묶여 있어 예외)
 - **리소스 읽기를 멈추지 않는다** — 틀린 파일은 로그에 적고 그 이름만 앞 판을 이어 쓴다

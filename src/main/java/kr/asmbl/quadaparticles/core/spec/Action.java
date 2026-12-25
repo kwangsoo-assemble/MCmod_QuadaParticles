@@ -35,6 +35,10 @@ public sealed interface Action {
 	record Sound(String id, Expr volume, Expr pitch) implements Action {
 	}
 
+	/** 파티클을 부른 아바타에 알리기 */
+	record Notify(String name) implements Action {
+	}
+
 	/** 뿌리는 모양 */
 	enum Shape {
 		POINT(0), BOX(3), BALL(1), SPHERE(1), RING(1), DISC(1), CONE(1), LINE(3);

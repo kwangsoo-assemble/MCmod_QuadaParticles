@@ -90,6 +90,7 @@ final class Rules {
 					out.sound(id, get(Var.X), get(Var.Y), get(Var.Z), loud, high);
 				}
 			}
+			case Action.Notify(String name) -> out.happen("notify", name);
 			case Action.Emit emit -> emit(emit, normal, out);
 		}
 	}

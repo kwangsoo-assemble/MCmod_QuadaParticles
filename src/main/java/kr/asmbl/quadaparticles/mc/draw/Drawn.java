@@ -44,12 +44,15 @@ public final class Drawn extends QuadParticleRenderState {
 	private static final float BEFORE_WORLD = 0.25F;
 
 	private final Map<Layer, Quads> quads = new IdentityHashMap<>();
+	/** 눈앞으로 당겨 그릴 것 — 같은 층의 {@link #quads} 다음에 그린다 */
+	private final Map<Layer, Quads> pulled = new IdentityHashMap<>();
 	private final Map<Soft, Quads> softQuads = new HashMap<>();
 	private final List<Item> items = new ArrayList<>();
 	private final Shaper shaper = new Shaper();
 	private final Brush brush = new Brush();
 	private Eye eye = new Eye(new double[3], new double[] {1, 0, 0}, new double[] {0, 1, 0}, new double[] {0, 0, 1});
 	private boolean pulls;
+	private Vector3f swayed = new Vector3f();
 
 	private record Soft(Layer layer, double distance) {
 	}
@@ -81,10 +84,12 @@ public final class Drawn extends QuadParticleRenderState {
 	/** @return 다음에 부를 때까지만 쓴다 */
 	public Mesh brush(Layer layer, double soft, TextureAtlasSprite sprite, int color, int light) {
 		Layer behind = this.pulls ? QuadaLayers.beforeWorld(layer) : layer;
-		this.brush.target = soft > 0
-				? this.softQuads.computeIfAbsent(new Soft(layer, soft), key -> new Quads())
-				: this.quads.computeIfAbsent(behind, key -> new Quads());
-		this.brush.pulls = behind != layer;
+		if (soft > 0) {
+			this.brush.target = this.softQuads.computeIfAbsent(new Soft(layer, soft), key -> new Quads());
+		} else {
+			Quads plain = this.quads.computeIfAbsent(behind, key -> new Quads());
+			this.brush.target = behind == layer ? plain : this.pulled.computeIfAbsent(behind, key -> new Quads());
+		}
 		this.brush.sprite = sprite;
 		this.brush.color = color;
 		this.brush.light = light;
@@ -107,9 +112,6 @@ public final class Drawn extends QuadParticleRenderState {
 		private TextureAtlasSprite sprite;
 		private int color;
 		private int light;
-		private boolean pulls;
-		private int corner;
-		private double nearest;
 
 		@Override
 		public void vertex(double x, double y, double z, double u, double v, double alpha, double shade) {
@@ -118,16 +120,6 @@ public final class Drawn extends QuadParticleRenderState {
 			this.target.add((float) x, (float) y, (float) z,
 					this.sprite.getU0() + (this.sprite.getU1() - this.sprite.getU0()) * (float) u,
 					this.sprite.getV0() + (this.sprite.getV1() - this.sprite.getV0()) * (float) v, color, this.light);
-			if (!this.pulls) {
-				return;
-			}
-			double[] back = Drawn.this.eye.back();
-			double ahead = -(x * back[0] + y * back[1] + z * back[2]);
-			this.nearest = this.corner == 0 ? ahead : Math.min(this.nearest, ahead);
-			this.corner = (this.corner + 1) % 4;
-			if (this.corner == 0 && this.nearest > BEFORE_WORLD) {
-				this.target.pullLast((float) (BEFORE_WORLD / this.nearest));
-			}
 		}
 	}
 
@@ -135,6 +127,7 @@ public final class Drawn extends QuadParticleRenderState {
 
 	@Override
 	public void submit(SubmitNodeCollector collector, CameraRenderState camera) {
+		this.swayed = swayedEye(camera);
 		if (!this.isEmpty()) {
 			collector.submitQuadParticleGroup(this);
 		}
@@ -152,6 +145,14 @@ public final class Drawn extends QuadParticleRenderState {
 		}
 	}
 
+	/**
+	 * 걸을 때의 화면 흔들림은 눈도 조금 옮긴다. 셰이더팩을 켜면 Iris 가 그것을 시점 행렬에 넣어 둔다.
+	 * 카메라 자리를 보고 당기면 가까이 당긴 만큼 흔들림이 몇 배로 커져 엉뚱한 곳에 그려진다.
+	 */
+	private static Vector3f swayedEye(CameraRenderState camera) {
+		return camera.viewRotationMatrix.invert(new Matrix4f()).getTranslation(new Vector3f());
+	}
+
 	@Override
 	public Set<Layer> layers() {
 		return this.quads.keySet();
@@ -160,16 +161,21 @@ public final class Drawn extends QuadParticleRenderState {
 	@Override
 	public void buildLayer(Layer layer, VertexConsumer out) {
 		this.quads.get(layer).write(out);
+		Quads near = this.pulled.get(layer);
+		if (near != null) {
+			near.writePulled(out, this.swayed, this.eye.back(), BEFORE_WORLD);
+		}
 	}
 
 	@Override
 	public boolean isEmpty() {
-		return this.quads.values().stream().allMatch(Quads::isEmpty);
+		return this.quads.values().stream().allMatch(Quads::isEmpty) && this.pulled.values().stream().allMatch(Quads::isEmpty);
 	}
 
 	@Override
 	public void clear() {
 		this.quads.values().forEach(Quads::clear);
+		this.pulled.values().forEach(Quads::clear);
 		this.softQuads.values().forEach(Quads::clear);
 		this.items.clear();
 	}

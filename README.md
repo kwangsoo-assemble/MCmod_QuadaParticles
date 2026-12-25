@@ -7,7 +7,7 @@ This mod was written with an AI coding tool (Claude Code) and is checked by the 
 
 | Item | Value |
 |---|---|
-| Version | `0.5.0` (test build) |
+| Version | `0.6.0` (test build) |
 | Target | Minecraft 26.4.1, Fabric, client only |
 | Requires | Fabric Loader 0.20.1+, Fabric API |
 | Works with | Iris, Figura, FiguraFSB (all optional) |
@@ -25,10 +25,9 @@ This mod was written with an AI coding tool (Claude Code) and is checked by the 
 - Draws a particle as a picture, crossed pictures, a small block, a ribbon along its way, or an item model.
 - Turns it to the camera, along its flight, flat on the side it hit, or any fixed way, and stretches it with speed.
 - Draws particles as normal, as added light, through walls, or with soft edges, with and without an Iris shader pack.
-- Gives Figura avatars a `quadaParticles` global: same-looking particles on every screen, and values to change.
+- Gives Figura avatars a `quadaParticles` global: same-looking particles on every screen, values to change, particles that follow a model part, and a call when one lands.
+- Keeps emitters going that a server has turned on, also for people who join later, and clears particles by tag.
 - Keeps the last working version of a particle when its file has an error, and logs which field is wrong.
-
-Following avatar parts and emitters that stay on come in later versions.
 
 ## More
 

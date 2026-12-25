@@ -5,11 +5,12 @@
  */
 package kr.asmbl.quadaparticles;
 
-import kr.asmbl.quadaparticles.addon.figura.SharedAir;
+import kr.asmbl.quadaparticles.addon.figura.SharedState;
 import kr.asmbl.quadaparticles.addon.iris.IrisHandover;
 import kr.asmbl.quadaparticles.mc.draw.QuadaLayers;
 import kr.asmbl.quadaparticles.mc.draw.SoftRenderer;
 import kr.asmbl.quadaparticles.mc.part.QuadaGroup;
+import kr.asmbl.quadaparticles.mc.part.Upkeep;
 import kr.asmbl.quadaparticles.mc.reg.PackParticleListener;
 import kr.asmbl.quadaparticles.mc.stats.Census;
 import kr.asmbl.quadaparticles.mc.stats.StatsCommand;
@@ -34,9 +35,12 @@ public final class QuadaParticles implements ClientModInitializer {
 		ParticleGroupRegistry.register(QuadaGroup.TYPE, QuadaGroup::new);
 		SoftRenderer.register();
 		IrisHandover.run(QuadaLayers.worldPipelines());
-		SharedAir.connect();
+		SharedState.connect();
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registries) -> StatsCommand.register(dispatcher));
 		ClientTickEvents.END_CLIENT_TICK.register(client -> Census.tickDone());
+		Upkeep upkeep = new Upkeep();
+		ClientTickEvents.START_CLIENT_TICK.register(upkeep::before);
+		ClientTickEvents.END_CLIENT_TICK.register(upkeep::after);
 
 		Identifier id = Identifier.fromNamespaceAndPath(MOD_ID, "particles");
 		ResourceLoader loader = ResourceLoader.get(PackType.CLIENT_RESOURCES);

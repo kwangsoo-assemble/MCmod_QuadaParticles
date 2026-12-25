@@ -25,7 +25,7 @@ final class RuleReader {
 	private static final Set<String> EMIT_KEYS = Set.of("particle", "count", "from", "toward", "speed", "inherit", "vars");
 	private static final Set<String> SOUND_KEYS = Set.of("id", "volume", "pitch");
 	private static final Set<String> INHERITED = Set.of("color", "velocity");
-	private static final String ACTIONS = "remove · set · phase · emit · sound";
+	private static final String ACTIONS = "remove · set · phase · emit · sound · notify";
 	private static final Expr ZERO = new Expr.Num(0);
 	private static final Expr ONE = new Expr.Num(1);
 	private static final int LONGEST_REST = 72000;
@@ -106,6 +106,9 @@ final class RuleReader {
 				}
 				case "sound" -> {
 					return sound(inside, this.fields.child(object, path, key));
+				}
+				case "notify" -> {
+					return new Action.Notify(this.fields.text(object, path, key));
 				}
 				default -> {
 				}

@@ -28,7 +28,7 @@ final class SpecReader {
 	private static final int DEFAULT_PRIORITY = 1;
 	private static final String ROOT = SpecBook.BLOCK;
 	private static final Set<String> KEYS = new TreeSet<>(Set.of(
-			"format", "parent", "vars", "curves", "keep", "birth", "body", "phases", "start", "priority"));
+			"format", "parent", "vars", "curves", "keep", "birth", "body", "phases", "start", "priority", "tag"));
 	private static final Set<String> BODY_KEYS = Set.of("width", "height", "center");
 
 	static {
@@ -106,11 +106,12 @@ final class SpecReader {
 		int first = first(quada, numbers);
 		int priority = quada.has("priority")
 				? this.fields.whole(ROOT + ".priority", quada.get("priority"), 0, ParticleSpec.MAX_PRIORITY, DEFAULT_PRIORITY) : DEFAULT_PRIORITY;
+		String tag = quada.has("tag") ? this.fields.text(quada, ROOT, "tag") : "";
 
 		if (!this.fields.problems().isEmpty()) {
 			throw new SpecException(this.fields.problems());
 		}
-		return new ParticleSpec(this.name, textures, priority,
+		return new ParticleSpec(this.name, textures, priority, tag,
 				new Program(start(varValues), vars, keep, birth, body, phases, first, rules.timers(), tail(phases), around(phases)));
 	}
 
