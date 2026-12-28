@@ -31,6 +31,12 @@ final class Emitters {
 	private final Map<String, Lit> lit = new HashMap<>();
 	private @Nullable ClientLevel level;
 
+	/** 월드를 나갔다 — 놓지 않으면 나간 월드가 메모리에 남는다 */
+	void leave() {
+		this.level = null;
+		this.lit.clear();
+	}
+
 	void tick(ClientLevel level, Map<String, Emitter> wanted) {
 		if (level != this.level) {
 			// 떠 있던 것은 월드와 함께 사라졌다

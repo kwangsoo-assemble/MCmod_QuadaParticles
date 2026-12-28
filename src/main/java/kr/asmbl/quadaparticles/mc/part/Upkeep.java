@@ -17,6 +17,7 @@ public final class Upkeep {
 	public void before(Minecraft client) {
 		if (client.level == null) {
 			this.wipes.leave();
+			this.emitters.leave();
 			return;
 		}
 		Shared shared = Shared.now();
