@@ -28,6 +28,7 @@ public final class SimParticle {
 	private final Trace trace;
 	private boolean lifetimeGiven;
 	private boolean gravityGiven;
+	private boolean speedGiven;
 	private double scaleGiven = 1;
 	private Rng rng;
 	private Motion motion;
@@ -118,6 +119,11 @@ public final class SimParticle {
 		set(Var.GRAVITY, gravity);
 	}
 
+	/** 지금 속도는 부른 쪽이 준 것이다 — birth 를 이긴다. 그 식이 부른 쪽 속도를 읽어 쓰면 식대로 한다 */
+	public void giveSpeed() {
+		this.speedGiven = true;
+	}
+
 	/** 부른 쪽이 준 크기 — 히트박스에 곱한다 */
 	public void giveScale(double scale) {
 		this.scaleGiven = scale;
@@ -171,7 +177,8 @@ public final class SimParticle {
 		run(this.program.keep(), false);
 		for (Assign assign : this.program.birth()) {
 			boolean given = this.lifetimeGiven && assign.slot() == Var.LIFETIME.ordinal()
-					|| this.gravityGiven && assign.slot() == Var.GRAVITY.ordinal();
+					|| this.gravityGiven && assign.slot() == Var.GRAVITY.ordinal()
+					|| this.speedGiven && !this.program.heedsSpeed() && Var.isSpeed(assign.slot());
 			if (!given) {
 				run(assign);
 			}

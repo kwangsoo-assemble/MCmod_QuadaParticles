@@ -62,6 +62,32 @@ class SimParticleTest {
 	}
 
 	@Test
+	void givenSpeedBeatsBirth() {
+		String own = ",\"keep\":{\"vx\":\"rand(1, 2)\"},\"birth\":{\"xd\":\"vx\",\"yd\":0.5}";
+		SimParticle alone = particle(own, 5, 0.1, 0.2);
+		alone.birth(1, GROUND, true);
+		assertTrue(alone.get(Var.XD) >= 1);
+		assertEquals(0.5, alone.get(Var.YD));
+
+		SimParticle given = particle(own, 5, 0.1, 0.2);
+		given.giveSpeed();
+		given.birth(1, GROUND, true);
+		assertEquals(0.1, given.get(Var.XD));
+		assertEquals(0.2, given.get(Var.YD));
+	}
+
+	/** 부른 쪽 속도를 받아 쓰는 식은 그대로 돈다 — 방향만 읽고 멈추는 것도 */
+	@Test
+	void formulaThatReadsTheSpeedStays() {
+		for (String own : new String[] {",\"birth\":{\"xd\":\"xd * 3\"}", ",\"keep\":{\"way\":\"xd * 3\"},\"birth\":{\"xd\":\"way\"}"}) {
+			SimParticle p = particle(own, 5, 0.1, 0);
+			p.giveSpeed();
+			p.birth(1, GROUND, true);
+			assertEquals(0.3, p.get(Var.XD), 1.0E-9);
+		}
+	}
+
+	@Test
 	void restsOnTheGroundAndSlides() {
 		SimParticle p = particle(",\"birth\":{\"lifetime\":60,\"gravity\":1}", 1, 0.2, 0);
 		p.birth(1, GROUND, true);

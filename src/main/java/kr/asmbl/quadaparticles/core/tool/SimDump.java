@@ -196,6 +196,10 @@ public final class SimDump {
 		if (spawn.gravity() != null) {
 			living.particle.giveGravity(spawn.gravity());
 		}
+		double[] vel = spawn.vel();
+		if (vel[0] != 0 || vel[1] != 0 || vel[2] != 0) {
+			living.particle.giveSpeed();
+		}
 		if (spawn.vars() != null) {
 			spawn.vars().forEach(living.particle::setVar);
 		}

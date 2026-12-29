@@ -72,6 +72,11 @@ public enum Var {
 		return this.settable == When.ALWAYS || atBirth && this.settable == When.AT_BIRTH;
 	}
 
+	/** 속도 세 칸 가운데 하나인가 */
+	public static boolean isSpeed(int slot) {
+		return slot >= XD.ordinal() && slot <= ZD.ordinal();
+	}
+
 	/** 모습만 바꾸는 칸인가 — 자리 · 움직임은 아니다 */
 	boolean isLook() {
 		return this.ordinal() >= SIZE.ordinal() && this.ordinal() <= FRAME.ordinal();

@@ -21,6 +21,11 @@ public sealed interface Expr {
 		return false;
 	}
 
+	/** 이 칸의 값을 읽나 */
+	default boolean uses(int slot) {
+		return false;
+	}
+
 	interface Three {
 		double apply(double a, double b, double c);
 	}
@@ -42,6 +47,11 @@ public sealed interface Expr {
 		public double eval(double[] v, Rng rng) {
 			return v[this.slot];
 		}
+
+		@Override
+		public boolean uses(int slot) {
+			return this.slot == slot;
+		}
 	}
 
 	record Op1(Expr a, DoubleUnaryOperator op) implements Expr {
@@ -53,6 +63,11 @@ public sealed interface Expr {
 		@Override
 		public boolean constant() {
 			return this.a.constant();
+		}
+
+		@Override
+		public boolean uses(int slot) {
+			return this.a.uses(slot);
 		}
 	}
 
@@ -66,6 +81,11 @@ public sealed interface Expr {
 		public boolean constant() {
 			return this.a.constant() && this.b.constant();
 		}
+
+		@Override
+		public boolean uses(int slot) {
+			return this.a.uses(slot) || this.b.uses(slot);
+		}
 	}
 
 	record Op3(Expr a, Expr b, Expr c, Three op) implements Expr {
@@ -77,6 +97,11 @@ public sealed interface Expr {
 		@Override
 		public boolean constant() {
 			return this.a.constant() && this.b.constant() && this.c.constant();
+		}
+
+		@Override
+		public boolean uses(int slot) {
+			return this.a.uses(slot) || this.b.uses(slot) || this.c.uses(slot);
 		}
 	}
 
@@ -90,6 +115,11 @@ public sealed interface Expr {
 		public boolean constant() {
 			return this.when.constant() && this.yes.constant() && this.no.constant();
 		}
+
+		@Override
+		public boolean uses(int slot) {
+			return this.when.uses(slot) || this.yes.uses(slot) || this.no.uses(slot);
+		}
 	}
 
 	record Rand(Expr from, Expr to) implements Expr {
@@ -98,6 +128,11 @@ public sealed interface Expr {
 			double low = this.from.eval(v, rng);
 			double high = this.to.eval(v, rng);
 			return low + (high - low) * rng.next();
+		}
+
+		@Override
+		public boolean uses(int slot) {
+			return this.from.uses(slot) || this.to.uses(slot);
 		}
 	}
 
@@ -110,6 +145,11 @@ public sealed interface Expr {
 		@Override
 		public boolean constant() {
 			return this.at.constant();
+		}
+
+		@Override
+		public boolean uses(int slot) {
+			return this.at.uses(slot);
 		}
 	}
 }

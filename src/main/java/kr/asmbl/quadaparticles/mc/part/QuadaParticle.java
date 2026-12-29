@@ -144,6 +144,20 @@ public final class QuadaParticle extends SingleQuadParticle implements Sight.See
 		this.sim.giveLifetime(lifetime);
 	}
 
+	/** 바닐라는 안 부른다 — 여기로 오는 것은 부른 쪽이 준 속도다 */
+	@Override
+	public void setParticleSpeed(double xd, double yd, double zd) {
+		super.setParticleSpeed(xd, yd, zd);
+		this.sim.giveSpeed();
+	}
+
+	/** 만들 때 속도를 함께 받았으면 부른 쪽이 준 것으로 친다 */
+	public void keepSpeed() {
+		if (this.xd != 0 || this.yd != 0 || this.zd != 0) {
+			this.sim.giveSpeed();
+		}
+	}
+
 	@Override
 	public Particle setPower(float power) {
 		this.xd *= power;

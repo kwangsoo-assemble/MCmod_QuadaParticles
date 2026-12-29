@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 import java.util.TreeSet;
 import kr.asmbl.quadaparticles.core.expr.Curve;
 import kr.asmbl.quadaparticles.core.expr.Expr;
@@ -112,7 +113,7 @@ final class SpecReader {
 			throw new SpecException(this.fields.problems());
 		}
 		return new ParticleSpec(this.name, textures, priority, tag,
-				new Program(start(varValues), vars, keep, birth, body, phases, first, rules.timers(), tail(phases), around(phases)));
+				new Program(start(varValues), vars, keep, birth, body, phases, first, rules.timers(), tail(phases), heedsSpeed(keep, birth), around(phases)));
 	}
 
 	private double[] start(Map<Integer, Double> varValues) {
@@ -127,6 +128,11 @@ final class SpecReader {
 	private static int tail(List<Phase> phases) {
 		return phases.stream().map(Phase::look).filter(look -> look.shape() == Look.Shape.RIBBON)
 				.mapToInt(look -> look.tail().ticks()).max().orElse(0);
+	}
+
+	private static boolean heedsSpeed(List<Program.Assign> keep, List<Program.Assign> birth) {
+		return Stream.concat(keep.stream(), birth.stream().filter(assign -> Var.isSpeed(assign.slot())))
+				.anyMatch(assign -> Stream.of(Var.XD, Var.YD, Var.ZD, Var.SPEED).anyMatch(var -> assign.value().uses(var.ordinal())));
 	}
 
 	private Set<Var> around(List<Phase> phases) {

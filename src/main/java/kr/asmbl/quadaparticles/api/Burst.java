@@ -76,7 +76,7 @@ public final class Burst {
 		return this;
 	}
 
-	/** 한 틱에 가는 만큼 */
+	/** 한 틱에 가는 만큼 · 0 이 아니면 파티클 파일의 birth 속도를 이긴다 */
 	public Burst velocity(double x, double y, double z) {
 		this.velocity[0] = x;
 		this.velocity[1] = y;
@@ -188,6 +188,7 @@ public final class Burst {
 			particle.setPower(this.power);
 		}
 		if (particle instanceof QuadaParticle ours) {
+			ours.keepSpeed();
 			ours.setSeed(seed);
 			this.vars.forEach((name, value) -> {
 				if (!ours.setVar(name, value)) {
