@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import kr.asmbl.quadaparticles.QuadaParticles;
 import kr.asmbl.quadaparticles.core.spec.ParticleSpec;
 import kr.asmbl.quadaparticles.mc.mixin.HolderReferenceAccessor;
@@ -40,6 +41,8 @@ import net.minecraft.resources.Identifier;
  */
 public final class PackParticles {
 	private static Set<Identifier> names = Set.of();
+	/** 등록부에 우리가 넣은 이름 — 팩에서 빠져도 남는다 · 바꿔 끼운 바닐라 이름은 없다 */
+	private static final Set<Identifier> REGISTERED = ConcurrentHashMap.newKeySet();
 
 	/** 지금 도는 것 — 새로 읽은 파일이 틀리면 여기 것을 이어 쓴다 */
 	private Map<Identifier, ParticleSpec> active = Map.of();
@@ -51,6 +54,12 @@ public final class PackParticles {
 	public static boolean has(String name) {
 		Identifier id = Identifier.tryParse(name);
 		return id != null && names.contains(id);
+	}
+
+	/** 우리가 등록부에 넣은 이름인가 — 서버는 모르는 이름이다 */
+	public static boolean registered(String name) {
+		Identifier id = Identifier.tryParse(name);
+		return id != null && REGISTERED.contains(id);
 	}
 
 	void apply(PackParticleListener.Loaded loaded, Preparations sprites) {
@@ -123,6 +132,7 @@ public final class PackParticles {
 		} finally {
 			lock.quadaparticles$setFrozen(wasFrozen);
 		}
+		REGISTERED.add(id);
 
 		Holder.Reference<ParticleType<?>> holder = BuiltInRegistries.PARTICLE_TYPE.get(id).orElseThrow();
 		HolderReferenceAccessor binder = (HolderReferenceAccessor) holder;
