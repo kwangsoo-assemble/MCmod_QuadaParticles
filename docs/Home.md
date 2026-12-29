@@ -74,7 +74,7 @@ You can read all of these in a formula.
 | Value | Meaning | Default | Can be set in |
 |---|---|---|---|
 | `x` `y` `z` | Position in the world | where it was spawned | `birth`, `tick` |
-| `xd` `yd` `zd` | Speed, in blocks per tick | from the caller | `birth`, `tick` |
+| `xd` `yd` `zd` | Speed, in blocks per tick. A speed given by the caller beats `birth`, unless `keep` or the speed formulas in `birth` read `xd`, `yd`, `zd` or `speed` | from the caller | `birth`, `tick` |
 | `size` | Half of the width, in blocks | `0.1` | `birth`, `tick` |
 | `r` `g` `b` `alpha` | Color, from 0 to 1 | `1` | `birth`, `tick` |
 | `roll` | Turn of the picture, in radians | `0` | `birth`, `tick` |
