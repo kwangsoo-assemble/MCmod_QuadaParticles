@@ -455,4 +455,4 @@ A field that this version does not know is an error too, so a typo never passes 
 ## Servers
 
 The particle exists on the client only.
-A server does not know the name, so the vanilla `/particle` command cannot send it.
+A server does not know the name, so the vanilla `/particle` command cannot send it. On a server the names are also left out of the suggestions of `/particle`.
